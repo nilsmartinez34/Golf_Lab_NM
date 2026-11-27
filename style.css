@@ -1725,8 +1725,6 @@ body:has(#chip-content:not([style*="display: none"])) .bottom-controls {
 .history-fab:active {
     transform: translateY(0);
 }
-    transform: translateY(0);
-}
 
 /* Style de la modale Mémo */
 .memo-content {

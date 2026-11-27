@@ -105,11 +105,25 @@ window.switchMode = async function (mode) {
             console.warn(`No init function found for mode: ${mode}`);
         }
 
-        if (window.resizeCanvas) window.resizeCanvas();
-
         const canvas2D = document.getElementById('golfCanvas');
-        if (window.puttingView3D) window.puttingView3D.setVisible(false);
-        if (canvas2D) canvas2D.style.display = 'block';
+        const container3D = document.getElementById('game3DContainer');
+
+        if (mode === 'game') {
+            if (canvas2D) canvas2D.style.display = 'none';
+            if (container3D) container3D.style.display = 'block';
+            if (window.gameView3D) {
+                window.gameView3D.setVisible(true);
+                window.gameView3D.onResize();
+            }
+        } else {
+            if (container3D) container3D.style.display = 'none';
+            if (window.gameView3D) window.gameView3D.setVisible(false);
+            if (window.puttingView3D) window.puttingView3D.setVisible(false);
+            if (canvas2D) {
+                canvas2D.style.display = 'block';
+                if (window.resizeCanvas) window.resizeCanvas();
+            }
+        }
 
     } catch (error) {
         console.error(`ERROR in switchMode(${mode}):`, error);
