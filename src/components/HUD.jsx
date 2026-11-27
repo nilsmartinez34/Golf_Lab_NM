@@ -34,6 +34,7 @@ export function HUD({
   onSelectShotType,
   cameraMode = 'follow',
   onToggleCameraMode,
+  onGimme,
 }) {
   const [showClubDrawer, setShowClubDrawer] = useState(false);
   const [showHoleSelect, setShowHoleSelect] = useState(false);
@@ -250,37 +251,50 @@ export function HUD({
 
       {/* ================= SÉLECTEUR DE TYPE DE COUP À L'APPROCHE (< 50m) ================= */}
       {distanceToHole <= 50 && (
-        <div className="self-center pointer-events-auto bg-slate-900/90 backdrop-blur-xl p-1.5 rounded-full border border-white/20 shadow-2xl flex items-center gap-1.5 animate-bounce-short">
-          <button
-            onClick={() => onSelectShotType('normal')}
-            className={`px-4 py-1.5 rounded-full text-xs font-black uppercase tracking-wider transition-all ${
-              shotType === 'normal'
-                ? 'bg-emerald-500 text-slate-950 shadow-md'
-                : 'text-slate-300 hover:text-white hover:bg-white/10'
-            }`}
-          >
-            Plein Coup
-          </button>
-          <button
-            onClick={() => onSelectShotType('chip')}
-            className={`px-4 py-1.5 rounded-full text-xs font-black uppercase tracking-wider transition-all ${
-              shotType === 'chip'
-                ? 'bg-amber-400 text-slate-950 shadow-md'
-                : 'text-slate-300 hover:text-white hover:bg-white/10'
-            }`}
-          >
-            Chip
-          </button>
-          <button
-            onClick={() => onSelectShotType('putt')}
-            className={`px-4 py-1.5 rounded-full text-xs font-black uppercase tracking-wider transition-all ${
-              shotType === 'putt'
-                ? 'bg-cyan-400 text-slate-950 shadow-md'
-                : 'text-slate-300 hover:text-white hover:bg-white/10'
-            }`}
-          >
-            Putt (Green)
-          </button>
+        <div className="self-center flex flex-col items-center gap-2 pointer-events-auto">
+          <div className="bg-slate-900/90 backdrop-blur-xl p-1.5 rounded-full border border-white/20 shadow-2xl flex items-center gap-1.5 animate-bounce-short">
+            <button
+              onClick={() => onSelectShotType('normal')}
+              className={`px-4 py-1.5 rounded-full text-xs font-black uppercase tracking-wider transition-all ${
+                shotType === 'normal'
+                  ? 'bg-emerald-500 text-slate-950 shadow-md'
+                  : 'text-slate-300 hover:text-white hover:bg-white/10'
+              }`}
+            >
+              Plein Coup
+            </button>
+            <button
+              onClick={() => onSelectShotType('chip')}
+              className={`px-4 py-1.5 rounded-full text-xs font-black uppercase tracking-wider transition-all ${
+                shotType === 'chip'
+                  ? 'bg-amber-400 text-slate-950 shadow-md'
+                  : 'text-slate-300 hover:text-white hover:bg-white/10'
+              }`}
+            >
+              Chip
+            </button>
+            <button
+              onClick={() => onSelectShotType('putt')}
+              className={`px-4 py-1.5 rounded-full text-xs font-black uppercase tracking-wider transition-all ${
+                shotType === 'putt'
+                  ? 'bg-cyan-400 text-slate-950 shadow-md'
+                  : 'text-slate-300 hover:text-white hover:bg-white/10'
+              }`}
+            >
+              Putt (Green)
+            </button>
+          </div>
+
+          {/* Bouton Gimme (<= 3m du trou) */}
+          {distanceToHole <= 3 && distanceToHole > 0.45 && onGimme && (
+            <button
+              onClick={onGimme}
+              className="px-5 py-2 rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400 hover:from-emerald-300 hover:to-cyan-300 text-slate-950 font-black text-xs uppercase tracking-wider shadow-xl shadow-emerald-500/25 border border-white/40 transition-all active:scale-95 flex items-center gap-2"
+            >
+              <span>⛳</span>
+              <span>Gimme ! ({distanceToHole}m — Valider le trou)</span>
+            </button>
+          )}
         </div>
       )}
 

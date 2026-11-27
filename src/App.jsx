@@ -370,6 +370,15 @@ export default function App() {
     setCameraMode((prev) => (prev === 'follow' ? 'scout' : prev === 'scout' ? 'green' : 'follow'));
   }, []);
 
+  // Gimme : concède le putt si la balle est à <= 3m du trou (le coup en cours compte comme rentré)
+  const handleGimme = useCallback(() => {
+    if (distanceToHole > 3 || isFlying) return;
+    setLastShotResult(null);
+    setFlightData(null);
+    setScores((prev) => ({ ...prev, [currentHole.holeNumber]: strokeCount }));
+    setShowCelebration(true);
+  }, [distanceToHole, isFlying, currentHole.holeNumber, strokeCount]);
+
   const totalStrokesPlayed = Object.values(scores).reduce((a, b) => a + b, 0);
   const totalParPlayed = holes.filter((h) => scores[h.holeNumber]).reduce((acc, h) => acc + h.par, 0);
   const totalScoreDiff = totalStrokesPlayed - totalParPlayed;
@@ -418,6 +427,7 @@ export default function App() {
         onSelectShotType={handleSelectShotType}
         cameraMode={cameraMode}
         onToggleCameraMode={handleToggleCameraMode}
+        onGimme={handleGimme}
       />
 
       {/* 1b. MINIMAP TACTIQUE DU TROU */}

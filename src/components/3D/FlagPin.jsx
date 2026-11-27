@@ -47,6 +47,12 @@ export function FlagPin({ position = [0, 0, -400], windSpeedKmh = 12, windDirect
 
   return (
     <group position={position}>
+      {/* Zone de Gimme 3m discrète autour du trou */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.014, 0]}>
+        <ringGeometry args={[2.95, 3.0, 64]} />
+        <meshBasicMaterial color="#34d399" transparent opacity={0.22} />
+      </mesh>
+
       {/* Fond noir du trou */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.008, 0]}>
         <circleGeometry args={[0.108, 32]} />
