@@ -32,6 +32,14 @@ describe('Practice', () => {
         expect(sideLabel(-3)).toBe('m à gauche');
         expect(sideLabel(3)).toBe('m à droite');
     });
+    test('face to path : positif si la face est ouverte par rapport au chemin', () => {
+        const faceToPath = (face, path) => PhysicsEngine.simulateTrajectory(PhysicsEngine.calculateLaunchParams(
+            { clubSpeedMph: 90, powerFactor: 1, efficiency: 1, clubFaceAngle: face, pathDeviationDeg: path }, GOLF_BAG.Dr), calm).faceToPath;
+        expect(faceToPath(4, 0)).toBeCloseTo(4, 6);
+        expect(faceToPath(-3, 0)).toBeCloseTo(-3, 6);
+        expect(faceToPath(2, 5)).toBeCloseTo(-3, 6);
+        expect(faceToPath(0, 0)).toBeCloseTo(0, 6);
+    });
     for (const [width, height] of SCREENS) {
         for (const [key, mph, face] of [['Dr', 90, 0], ['Dr', 150, 15], ['7i', 90, -15], ['LW', 120, 0]]) {
             test(`swing ${key} à ${mph} mph, face ${face}, tient dans ${width} x ${height}`, () => {

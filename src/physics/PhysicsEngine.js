@@ -271,7 +271,7 @@ class PhysicsEngine {
             clubHeadSpeedMph: launchParams.clubHeadSpeedMph,
             smashFactor: launchParams.smashFactor,
             swingPath: launchParams.launchDirectionDeg,
-            faceToPath: (launchParams.spinAxisTiltDeg / -2.5) // Conversion inverse pour affichage
+            faceToPath: launchParams.spinAxisTiltDeg / 2.5 // face moins chemin : positif = face ouverte
         };
     }
 
