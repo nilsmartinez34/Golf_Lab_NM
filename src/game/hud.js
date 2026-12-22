@@ -72,7 +72,8 @@ export class Hud {
     }
 
     setSituation({ distance, climb, surface }) {
-        $('hud-distance').textContent = `${metres(distance)} m`;
+        this.distance = `${metres(distance)} m`;
+        $('hud-distance').textContent = this.distance;
         const rounded = Math.round(climb);
         $('hud-drop').textContent = rounded === 0 ? 'à plat' : rounded > 0 ? `monte de ${rounded} m` : `descend de ${-rounded} m`;
         const lie = SURFACES[surface];
@@ -89,9 +90,28 @@ export class Hud {
         $('hud-wind-text').textContent = `${wind.speed} km/h ${side}`;
     }
 
+    /** Au putting, les deux pentes remplacent le dénivelé et le vent, sans effet sur la balle. */
+    setPutt(read) {
+        $('hud-slopes').hidden = !read;
+        $('hud-drop').hidden = $('hud-wind').hidden = Boolean(read);
+        $('hud-distance').textContent = read ? `${read.distance.toFixed(1).replace('.', ',')} m` : this.distance;
+        if (!read) return;
+        const slope = (value, up, down, flat, angles, id) => {
+            const percent = Math.abs(value).toFixed(1).replace('.', ',');
+            const none = percent === '0,0';
+            $(`${id}-arrow`).setAttribute('transform', `rotate(${value > 0 ? angles[0] : angles[1]} 20 20)`);
+            $(`${id}-arrow`).setAttribute('visibility', none ? 'hidden' : 'visible');
+            $(id).textContent = `${percent} %`;
+            $(`${id}-side`).textContent = none ? flat : value > 0 ? up : down;
+        };
+        slope(read.climb, 'en montée', 'en descente', 'à plat', [0, 180], 'hud-climb');
+        slope(read.tilt, 'vers la droite', 'vers la gauche', 'sans dévers', [90, -90], 'hud-tilt');
+    }
+
     setShot(shot) {
         document.querySelectorAll('[data-shot]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.shot === shot.type)));
         $('club-row').hidden = $('strike-row').hidden = shot.type === 'putt';
+        $('stance').toggleAttribute('hidden', shot.type !== 'chip');
         $('hud-club').textContent = shot.club.label;
         $('hud-club-range').textContent = shot.type === 'putt' ? '' : `${Math.round(clubRange(shot.club, shot.type).carry)} m de portée`;
     }

@@ -10,8 +10,9 @@ import { Minimap } from './minimap.js';
 import { Round } from './round.js';
 import { Hud } from './hud.js';
 import { StrikeBall } from './strikeBall.js';
+import { StanceSlider } from './stance.js';
 import { Sound } from './audio.js';
-import { CLUBS, clubRange, needleToError, powerToPin, previewShot, puttScale, spinLoss, strike, suggest } from './shot.js';
+import { CLUBS, clubRange, needleToError, powerToPin, previewShot, puttScale, readPutt, spinLoss, strike, suggest } from './shot.js';
 
 const GIMME = 3; // mètres
 const VIEWS = ['address', 'overview', 'green'];
@@ -41,7 +42,9 @@ export class Game {
             onCancel: () => this.#cancelStroke(),
             onTap: () => this.#tap()
         });
-        this.strikeBall = new StrikeBall(() => this.#strikeChanged(), () => this.phase === 'ready' && !this.input.active);
+        const canEdit = () => this.phase === 'ready' && !this.input.active;
+        this.strikeBall = new StrikeBall(() => this.#strikeChanged(), canEdit);
+        this.stance = new StanceSlider(() => this.#strikeChanged(), canEdit);
         this.#bindButtons();
         window.addEventListener('resize', () => this.world.resize());
         this.frame = this.frame.bind(this);
@@ -139,6 +142,7 @@ export class Game {
         this.shot.scale = puttScale(this.#pinDistance());
         this.shot.aim = this.#defaultAim();
         this.strikeBall.set(0, 0);
+        this.stance.set(0);
         this.world.vegetation.setFocus(pos.x, pos.z);
         this.hud.setSituation({ distance: this.#pinDistance(), climb: this.field.pin.y - pos.y, surface });
         this.hud.setScore(this.round);
@@ -206,12 +210,13 @@ export class Game {
 
     #shotChanged() {
         this.hud.setShot(this.shot);
+        this.hud.setPutt(this.putting ? readPutt(this.field, this.sim.pos) : null);
         this.#strikeChanged();
     }
 
     #strikeChanged() {
         const { shape, attack } = this.strikeBall;
-        Object.assign(this.shot, { shape, attack });
+        Object.assign(this.shot, { shape, attack, stance: this.stance.value });
         this.stale = this.dirty = true;
     }
 
@@ -451,6 +456,8 @@ export class Game {
         } else if (e.key === 'Escape') this.input.cancel();
         else if (e.shiftKey && e.key.startsWith('Arrow')) {
             if (!this.putting) this.strikeBall.nudge(e.key);
+        } else if (e.key === 'PageUp' || e.key === 'PageDown') {
+            if (this.shot.type === 'chip') this.stance.nudge(e.key === 'PageUp' ? 1 : -1);
         } else if (e.key === 'ArrowUp') this.#changeClub(-1);
         else if (e.key === 'ArrowDown') this.#changeClub(1);
         else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') this.keys.add(e.key);

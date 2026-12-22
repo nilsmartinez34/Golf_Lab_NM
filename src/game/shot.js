@@ -11,10 +11,12 @@ const LABELS = {
 export const CLUBS = Object.keys(GOLF_BAG).filter((key) => key !== 'Put').map((key) => ({ key, label: LABELS[key] ?? key, spec: GOLF_BAG[key] }));
 
 export const MAX_POWER = 1.1;
-const CHIP_SPEED = 30; // mph à 100 %
+const CHIP_SPEED = 34; // mph à 100 %
 export const DEAD_ZONE = 0.13;
 const STEEPER = 7; // degrés d'attaque en plus, point de frappe tout en bas
 const SHALLOWER = { tee: 5, ground: 2.5 }; // tout en haut ; au sol, l'herbe limite
+// Position de balle au chip : même course que le practice, 20 cm de part et d'autre du milieu
+const STANCE = { attack: 5, loft: 12, minLaunch: 4, longer: 0.25 };
 const NEUTRAL = { altitude: 0, temp: 20 };
 
 /** Position de l'aiguille (-1 à 1) vers une erreur de contact ; le centre est toléré. */
@@ -30,14 +32,17 @@ export const spinLoss = (error) => 0.5 * Math.min(1, Math.abs(error));
  * Paramètres de lancement d'un coup levé.
  * @param shape -1 (fade, vers la droite) à 1 (draw, vers la gauche)
  * @param attack -1 (frappe très descendante, backspin) à 1 (remontante, balle haute qui roule)
+ * @param stance au chip, -1 (balle pied droit, basse et roulante) à 1 (pied gauche, haute)
  */
-export function launchParams({ type, club, power, error = 0, shape = 0, attack = 0, surface = 'fairway' }) {
+export function launchParams({ type, club, power, error = 0, shape = 0, attack = 0, stance = 0, surface = 'fairway' }) {
+    if (type !== 'chip') stance = 0;
     const lie = SURFACES[surface];
     const spec = club.spec;
     const clean = 1 - spinLoss(error);
     const overswing = power > 1 ? 1 + (power - 1) * 6 : 1;
-    const speed = type === 'chip' ? CHIP_SPEED * power : spec.standardSpeedMph * power;
-    return PhysicsEngine.calculateLaunchParams({
+    const speed = type === 'chip' ? CHIP_SPEED * (1 + STANCE.longer * Math.max(0, stance)) * power : spec.standardSpeedMph * power;
+    const angle = attackAngle(club, attack, surface) + stance * STANCE.attack;
+    const params = PhysicsEngine.calculateLaunchParams({
         clubSpeedMph: speed * lie.speed,
         // Le moteur donne déjà plus de spin loft en descendant ; s'y ajoute un contact plus franc
         powerFactor: lie.spin * clean * (1 + 0.3 * Math.max(0, -attack)),
@@ -45,7 +50,16 @@ export function launchParams({ type, club, power, error = 0, shape = 0, attack =
         efficiency: (type === 'chip' ? 1 : spec.efficiency) * (1 - 0.03 * attack * attack),
         clubFaceAngle: shape * clean * 6 + error * 5 * lie.spray * overswing,
         pathDeviationDeg: shape * clean * 13
-    }, spec, attackAngle(club, attack, surface));
+    }, spec, angle);
+    if (!stance) return params;
+    // Les mains devant ferment le club, derrière elles l'ouvrent. Le spin suit l'écart entre loft et attaque
+    const { launchAngleDeg: before } = params;
+    params.launchAngleDeg = Math.max(Math.min(before, STANCE.minLaunch), before + stance * STANCE.loft);
+    const spin = (params.launchAngleDeg - angle) / (before - angle);
+    params.totalSpinRpm *= spin;
+    params.backSpinRpm *= spin;
+    params.sideSpinRpm *= spin;
+    return params;
 }
 
 /** Angle d'attaque du club, en degrés ; négatif = descendant. */
@@ -66,8 +80,9 @@ export function strike(sim, shot, wind) {
 }
 
 /** Déroule le coup sans vent ni arbres, depuis la balle, sur le vrai relief. */
-export function previewShot(field, from, shot) {
+export function previewShot(field, from, shot, ignorePin = false) {
     const sim = new BallSim(field, []);
+    sim.ignorePin = ignorePin;
     sim.place(from.x, from.z);
     strike(sim, shot, null);
     const points = [];
@@ -109,13 +124,32 @@ export function suggest(field, ball, surface) {
     return { type: 'full', club };
 }
 
+/**
+ * Lecture d'un putt : distance et pentes moyennes de la ligne balle-trou, en %.
+ * climb > 0 : ça monte ; tilt > 0 : ça penche vers la droite.
+ */
+export function readPutt(field, from) {
+    const dx = field.pin.x - from.x, dz = field.pin.z - from.z;
+    const distance = Math.hypot(dx, dz);
+    const ux = dx / (distance || 1), uz = dz / (distance || 1);
+    const SAMPLES = 20;
+    let climb = 0, tilt = 0;
+    for (let i = 0; i < SAMPLES; i++) {
+        const t = (i + 0.5) / SAMPLES;
+        const g = field.gradientAt(from.x + dx * t, from.z + dz * t);
+        climb += g.x * ux + g.z * uz;
+        tilt += g.x * uz - g.z * ux;
+    }
+    return { distance, climb: climb / SAMPLES * 100, tilt: tilt / SAMPLES * 100 };
+}
+
 /** Puissance amenant la balle à hauteur du drapeau, sans vent ; null si hors de portée. */
 export function powerToPin(field, from, shot) {
     const dx = field.pin.x - from.x, dz = field.pin.z - from.z;
     const distance = Math.hypot(dx, dz);
     if (shot.type === 'putt') return distance / shot.scale;
     const straight = { ...shot, aim: Math.atan2(dx, -dz), error: 0 };
-    const reach = (power) => previewShot(field, from, { ...straight, power }).summary.total;
+    const reach = (power) => previewShot(field, from, { ...straight, power }, true).summary.total;
     if (reach(MAX_POWER) < distance) return null;
     let low = 0.05, high = MAX_POWER;
     for (let i = 0; i < 7; i++) {

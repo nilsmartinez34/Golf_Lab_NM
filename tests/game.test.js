@@ -5,7 +5,7 @@ import { COURSE_PAR, HOLES } from '../src/game/course.js';
 import { HoleField } from '../src/game/holeField.js';
 import { BallSim, runShot } from '../src/game/ballSim.js';
 import { Round, scoreName } from '../src/game/round.js';
-import { CLUBS, DEAD_ZONE, attackAngle, launchParams, needleRate, needleToError, powerToPin, puttScale, strike, suggest } from '../src/game/shot.js';
+import { CLUBS, DEAD_ZONE, attackAngle, launchParams, needleRate, needleToError, powerToPin, puttScale, readPutt, strike, suggest } from '../src/game/shot.js';
 import { describe, test, expect } from './runner.js';
 
 const memory = () => {
@@ -157,6 +157,73 @@ describe('Spin', () => {
     });
     test('la balle finit toujours par s\'arrêter, même en pente', () => {
         for (const slope of [-0.06, 0, 0.06]) for (const attack of [-1, 1]) expect(play(greenRamp(slope), 'LW', { attack }).state).toBe('rest');
+    });
+});
+
+describe('Chip', () => {
+    const green = greenRamp(0);
+    const spec = (key) => CLUBS.find((c) => c.key === key);
+    /** Chip dosé pour s'arrêter à 12 m, selon la position de balle. */
+    const chip = (key, stance) => {
+        const shot = { type: 'chip', club: spec(key), stance, surface: 'fairway' };
+        green.pin = { x: 0, y: 0, z: -12 };
+        const power = powerToPin(green, { x: 0, z: 0 }, shot);
+        green.pin = { x: 0, y: 0, z: -900 };
+        return play(green, key, { ...shot, power });
+    };
+    test('balle pied gauche : plus haute, plus de spin et moins de roule', () => {
+        for (const key of ['7i', 'PW', 'SW', 'LW']) {
+            const [low, mid, high] = [-1, 0, 1].map((stance) => chip(key, stance));
+            expect(mid.apex).toBeGreaterThan(low.apex * 1.4);
+            expect(high.apex).toBeGreaterThan(mid.apex * 1.4);
+            expect(low.release).toBeGreaterThan(mid.release + 1);
+            expect(mid.release).toBeGreaterThan(high.release + 0.6);
+            const rpm = (stance) => launchParams({ type: 'chip', club: spec(key), power: 0.6, stance }).totalSpinRpm;
+            expect(rpm(1)).toBeGreaterThan(rpm(0));
+            expect(rpm(0)).toBeGreaterThan(rpm(-1));
+        }
+    });
+    test('un fer 7 pied droit roule plus qu\'il ne vole', () => {
+        const low = chip('7i', -1);
+        expect(low.release).toBeGreaterThan(low.carry * 2);
+    });
+    test('la position de balle ne change pas un plein coup', () => {
+        const at = (stance) => launchParams({ type: 'full', club: spec('PW'), power: 1, stance }).launchAngleDeg;
+        expect(at(1)).toBe(at(0));
+    });
+});
+
+describe('Lecture de putt', () => {
+    /** Green incliné : montée vers le trou et dévers vers la droite, en %. */
+    const tilted = (climb, tilt, distance) => {
+        const f = greenRamp(0);
+        const g = { x: -tilt / 100, z: -climb / 100 };
+        f.heightAt = (x, z) => g.x * x + g.z * z;
+        f.gradientAt = () => g;
+        f.pin = { x: 0, y: f.heightAt(0, -distance), z: -distance };
+        return f;
+    };
+    test('distance, montée et dévers avec leur signe', () => {
+        const read = readPutt(tilted(2, 1.5, 5), { x: 0, z: 0 });
+        expect(read.distance).toBeCloseTo(5, 5);
+        expect(read.climb).toBeCloseTo(2, 5);
+        expect(read.tilt).toBeCloseTo(1.5, 5);
+        expect(readPutt(tilted(-2, -1.5, 5), { x: 0, z: 0 }).tilt).toBeCloseTo(-1.5, 5);
+    });
+    test('la règle AimPoint donnée dans l\'aide rentre le putt', () => {
+        for (const distance of [2, 4, 6]) {
+            for (const climb of [-2, 0, 2]) {
+                for (const tilt of [-2.5, -1, 1, 2.5]) {
+                    const f = tilted(climb, tilt, distance);
+                    const read = readPutt(f, { x: 0, z: 0 });
+                    const factor = 1 + 0.08 * read.climb;
+                    const sim = new BallSim(f, []);
+                    sim.place(0, 0);
+                    sim.putt((read.distance + 0.2) * factor, -0.035 * read.tilt / factor);
+                    expect(runShot(sim).state).toBe('holed');
+                }
+            }
+        }
     });
 });
 

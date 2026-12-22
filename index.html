@@ -52,6 +52,16 @@
                 <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18.5" /><path id="hud-wind-arrow" d="M20 5 L27 20 L22 18.5 L22 34 L18 34 L18 18.5 L13 20 Z" /></svg>
                 <span id="hud-wind-text"></span>
             </div>
+            <div class="slopes" id="hud-slopes" hidden>
+                <div>
+                    <svg viewBox="0 0 40 40" aria-hidden="true"><path id="hud-climb-arrow" d="M20 5 L31 20 L24 20 L24 35 L16 35 L16 20 L9 20 Z" /></svg>
+                    <span><strong id="hud-climb"></strong><span id="hud-climb-side"></span></span>
+                </div>
+                <div>
+                    <svg viewBox="0 0 40 40" aria-hidden="true"><path id="hud-tilt-arrow" d="M20 5 L31 20 L24 20 L24 35 L16 35 L16 20 L9 20 Z" /></svg>
+                    <span><strong id="hud-tilt"></strong><span id="hud-tilt-side"></span></span>
+                </div>
+            </div>
         </div>
 
         <div class="menu-row">
@@ -113,6 +123,18 @@
             </div>
             <div class="strike" id="strike-row">
                 <button type="button" class="strike-ball" id="strike-ball"><canvas aria-hidden="true"></canvas></button>
+                <!-- Vu de dessus, cible en haut : pied gauche, pied droit, et la balle entre les deux -->
+                <div class="stance" id="stance" role="slider" tabindex="0" aria-orientation="vertical" aria-label="Position de la balle entre les pieds" aria-valuemin="-10" aria-valuemax="10" hidden>
+                    <svg viewBox="0 0 92 136" aria-hidden="true">
+                        <path class="shoe" d="M4 36C4 29 9 27 15 28C21 29 26 26 33 27C40 28 43 32 43 36C43 41 39 45 32 45C25 45 21 43 15 44C9 45 4 43 4 36Z" />
+                        <path class="shoe" d="M4 100C4 93 9 91 15 92C21 93 25 91 32 91C39 91 43 95 43 100C43 104 40 108 33 109C26 110 21 107 15 108C9 109 4 107 4 100Z" />
+                        <path class="rail" d="M56 18V118" />
+                        <path class="rail-ticks" d="M52 18H60M52 43H60M50 68H62M52 93H60M52 118H60" />
+                        <path class="flight" d="M74 30C76 4 86 4 88 30" />
+                        <path class="flight" d="M74 118C76 110 80 110 81 118H90" />
+                        <g id="stance-ball"><circle r="11" /><path d="M-4 -4h.1M4 -4h.1M0 0h.1M-4 4h.1M4 4h.1M0 -7h.1M0 7h.1M-7 0h.1M7 0h.1" /></g>
+                    </svg>
+                </div>
             </div>
             <button type="button" class="btn btn-main" id="btn-hit">Frapper</button>
             <button type="button" class="btn" id="btn-gimme" hidden>Donner le putt</button>
@@ -141,12 +163,14 @@
             <dt>Frapper à la souris</dt><dd>Tirez la balle vers le bas pour la puissance. Relâchez quand l'aiguille passe en bas de l'arc.</dd>
             <dt>Frapper en trois temps</dt><dd>Bouton Frapper ou barre d'espace : un appui lance la jauge, un deuxième fixe la puissance, le troisième la précision.</dd>
             <dt>Balle de frappe</dt><dd>Faites tourner la balle du panneau, ou Maj et les flèches. La marque rouge est l'endroit où le club la prend. En bas, le club descend plus fort : balle basse et beaucoup de backspin. En haut, elle monte et roule. À gauche ou à droite, elle courbe de ce côté. Double-cliquez pour recentrer.</dd>
+            <dt>Doser un chip</dt><dd>Déplacez la balle entre les pieds, ou touches Page haut et Page bas. En haut, vers le pied gauche, elle monte et s'arrête vite. En bas, vers le pied droit, elle part basse et roule. Le club compte aussi : un fer 7 roule bien plus qu'un lob wedge.</dd>
             <dt>Faire reculer la balle</dt><dd>Sur le green, prenez un sand ou un lob wedge en plein coup, depuis le fairway, et frappez tout en bas. Dans le rough, l'herbe mange le spin.</dd>
             <dt>Aiguille</dt><dd>Elle est lente sur les petits coups et rapide à pleine puissance. Dans la zone jaune, le contact est parfait. Plus vous vous en éloignez, plus la balle dévie et perd du spin et de l'effet, jusqu'à la moitié.</dd>
             <dt>Annuler</dt><dd>Ramenez la balle à sa place, ou touche Échap.</dd>
             <dt>Changer de club</dt><dd>Flèches haut et bas. Un club est proposé à chaque coup.</dd>
             <dt>Caméra</dt><dd>Bouton Caméra ou touche C : derrière la balle, vue du trou, vue du green.</dd>
             <dt>Fanion jaune</dt><dd>Sur la jauge de puissance, il indique la force pour atteindre le drapeau sans vent et, au putting, sur terrain plat.</dd>
+            <dt>Viser au putting (AimPoint)</dt><dd>En haut à droite, vous lisez la distance et les pentes moyennes jusqu'au trou. Un doigt bras tendu, soit 2°, par % de dévers : visez du côté haut, à 3,5 cm du trou par mètre et par %. Pour la force, ajoutez 8 % de longueur par % de montée, retirez-les en descente, puis 20 cm pour dépasser le trou. Le même facteur joue sur la visée : moins de courbe en montée, plus en descente.</dd>
             <dt>Lire le green</dt><dd>Les points glissent dans le sens de la pente : bleu pâle doux, rouge fort.</dd>
             <dt>Accélérer</dt><dd>Cliquez pendant le vol.</dd>
         </dl>

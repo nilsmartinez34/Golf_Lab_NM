@@ -19,6 +19,7 @@ Il faut un navigateur récent avec WebGL 2.
 | Changer de club | flèches du panneau | flèches haut et bas |
 | Frapper | tirer la balle vers le bas, relâcher quand l'aiguille est au centre | barre d'espace, trois fois |
 | Régler l'attaque et l'effet | faire tourner la balle du panneau, double-clic pour la remettre droite | Maj et flèches |
+| Doser un chip | déplacer la balle entre les pieds : en haut elle monte, en bas elle roule | Page haut et Page bas |
 | Changer de caméra | bouton Caméra | C |
 | Annuler | ramener la balle | Échap |
 
@@ -26,7 +27,9 @@ Sur la jauge, le fanion jaune indique la force pour atteindre le drapeau, sans v
 
 La marque rouge de la balle est l'endroit où le club la prend : elle règle l'angle d'attaque et l'effet. En bas, la balle part plus bas avec beaucoup de backspin : un sand ou un lob wedge plein, joué du fairway, recule alors sur le green. Dans le rough, l'herbe mange le spin.
 
- À moins de 3 m du trou, « Donner le putt » compte un coup. L'eau et le hors limites coûtent un coup de pénalité. La partie est conservée dans le navigateur.
+Au putting, le jeu affiche la distance et les deux pentes moyennes jusqu'au trou, sans calculer la visée. Règle AimPoint : du côté haut, 3,5 cm par mètre et par % de dévers (2°, un doigt bras tendu). Longueur : 8 % de plus par % de montée, de moins en descente, et 20 cm pour dépasser le trou. La visée se divise par ce même facteur de longueur.
+
+À moins de 3 m du trou, « Donner le putt » compte un coup. L'eau et le hors limites coûtent un coup de pénalité. La partie est conservée dans le navigateur.
 
 ## Organisation
 

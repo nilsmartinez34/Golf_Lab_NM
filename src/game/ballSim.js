@@ -13,25 +13,26 @@ export const BALL_R = CONSTANTS.BALL_RADIUS;
 export const STEP = 0.01;
 export const CUP_R = 0.054;
 const PIN_HEIGHT = 2.2;
+const PLOUGH_SPEED = 6; // m/s : en dessous, la balle marque de moins en moins le gazon
 const SKID = 0.35; // frottement d'une balle qui glisse encore sur l'herbe rase
 
 /**
  * roll   : résistance au roulement (0,131 sur green = stimp 10 du moteur de putting)
  * bounce : facteur de restitution, grip : frottement au rebond, soft : enfoncement du sol
- * plough : part de l'avance perdue à labourer le gazon, à chaque impact
+ * plough : part de l'avance perdue à labourer le gazon, à chaque impact assez violent
  * speed/spin/spray : effet du lie sur le coup suivant
  */
 export const SURFACES = {
-    tee: { label: 'Départ', roll: 0.3, bounce: 0.95, grip: 0.4, soft: 0.45, plough: 0.18, speed: 1, spin: 1, spray: 0.9 },
-    fairway: { label: 'Fairway', roll: 0.3, bounce: 0.95, grip: 0.4, soft: 0.45, plough: 0.18, speed: 1, spin: 1, spray: 1 },
-    semi: { label: 'Semi-rough', roll: 0.42, bounce: 0.75, grip: 0.45, soft: 0.6, plough: 0.3, speed: 0.95, spin: 0.85, spray: 1.2 },
-    rough: { label: 'Rough', roll: 0.75, bounce: 0.5, grip: 0.55, soft: 0.8, plough: 0.3, speed: 0.87, spin: 0.65, spray: 1.5 },
-    deep: { label: 'Rough épais', roll: 1.1, bounce: 0.35, grip: 0.65, soft: 0.9, plough: 0.3, speed: 0.76, spin: 0.5, spray: 1.9 },
-    bunker: { label: 'Bunker', roll: 1.9, bounce: 0.15, grip: 0.8, soft: 1, plough: 0.3, speed: 0.78, spin: 0.9, spray: 1.6 },
-    fringe: { label: 'Avant-green', roll: 0.17, bounce: 0.85, grip: 0.42, soft: 0.7, plough: 0.2, speed: 1, spin: 1, spray: 1 },
-    green: { label: 'Green', roll: 0.131, bounce: 0.8, grip: 0.45, soft: 0.85, plough: 0.2, speed: 1, spin: 1, spray: 1 },
+    tee: { label: 'Départ', roll: 0.3, bounce: 0.95, grip: 0.4, soft: 0.45, plough: 0.25, speed: 1, spin: 1, spray: 0.9 },
+    fairway: { label: 'Fairway', roll: 0.3, bounce: 0.95, grip: 0.4, soft: 0.45, plough: 0.25, speed: 1, spin: 1, spray: 1 },
+    semi: { label: 'Semi-rough', roll: 0.42, bounce: 0.75, grip: 0.45, soft: 0.6, plough: 0.35, speed: 0.95, spin: 0.85, spray: 1.2 },
+    rough: { label: 'Rough', roll: 0.75, bounce: 0.5, grip: 0.55, soft: 0.8, plough: 0.35, speed: 0.87, spin: 0.65, spray: 1.5 },
+    deep: { label: 'Rough épais', roll: 1.1, bounce: 0.35, grip: 0.65, soft: 0.9, plough: 0.35, speed: 0.76, spin: 0.5, spray: 1.9 },
+    bunker: { label: 'Bunker', roll: 1.9, bounce: 0.15, grip: 0.8, soft: 1, plough: 0.35, speed: 0.78, spin: 0.9, spray: 1.6 },
+    fringe: { label: 'Avant-green', roll: 0.17, bounce: 0.85, grip: 0.42, soft: 0.7, plough: 0.25, speed: 1, spin: 1, spray: 1 },
+    green: { label: 'Green', roll: 0.131, bounce: 0.8, grip: 0.45, soft: 0.85, plough: 0.25, speed: 1, spin: 1, spray: 1 },
     water: { label: 'Eau', roll: 3, bounce: 0, grip: 1, soft: 1, plough: 0.3, speed: 1, spin: 1, spray: 1 },
-    out: { label: 'Hors limites', roll: 1.1, bounce: 0.35, grip: 0.65, soft: 0.9, plough: 0.3, speed: 1, spin: 1, spray: 1 }
+    out: { label: 'Hors limites', roll: 1.1, bounce: 0.35, grip: 0.65, soft: 0.9, plough: 0.35, speed: 1, spin: 1, spray: 1 }
 };
 
 /** Restitution d'une balle sur gazon selon la vitesse d'impact normale (modèle de Penner). */
@@ -52,6 +53,7 @@ export class BallSim {
         this.vel = { x: 0, y: 0, z: 0 };
         this.state = 'rest'; // rest | flight | roll | holed | water | out
         this.events = [];
+        this.ignorePin = false; // calculs de distance : ni mât ni trou
     }
 
     place(x, z) {
@@ -204,7 +206,7 @@ export class BallSim {
         const flat = Math.hypot(t.x, t.z);
         const fx = flat > 1e-6 ? t.x / flat : Math.sin(this.aim), fz = flat > 1e-6 ? t.z / flat : -Math.cos(this.aim);
         const back = this.spin.x * fx + this.spin.z * fz, side = this.spin.z * fx - this.spin.x * fz;
-        const kept = vt * (1 - s.plough);
+        const kept = vt * (1 - s.plough * Math.min(1, impact / PLOUGH_SPEED));
         const slide = Math.hypot(kept + back, side) || 1;
         const bite = Math.min(slide * 2 / 7, s.grip * 1.4 * impact);
         const lostF = bite * (kept + back) / slide, lostS = bite * side / slide;
@@ -284,6 +286,7 @@ export class BallSim {
     }
 
     #pinDistance() {
+        if (this.ignorePin) return Infinity;
         const { pin } = this.field;
         return Math.hypot(this.pos.x - pin.x, this.pos.z - pin.z);
     }

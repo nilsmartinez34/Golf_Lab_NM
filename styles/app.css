@@ -94,7 +94,7 @@ body:not([data-screen="practice"]) #practice {
     padding: .45rem .7rem;
 }
 
-:where(.btn, #game button, #game summary, .sheet button, .home button):focus-visible {
+:where(.btn, .stance, #game button, #game summary, .sheet button, .home button):focus-visible {
     outline: 3px solid var(--tee);
     outline-offset: 2px;
 }
@@ -251,6 +251,45 @@ body:not([data-screen="practice"]) #practice {
 
 .wind path {
     fill: var(--water);
+}
+
+.slopes,
+.slopes > div {
+    display: flex;
+    align-items: center;
+    gap: 1.1rem;
+}
+
+.slopes > div {
+    gap: .45rem;
+}
+
+.slopes > div > span {
+    display: flex;
+    flex-direction: column;
+    min-width: 5.4rem;
+    line-height: 1.15;
+}
+
+.slopes strong {
+    font-size: 1.3rem;
+    font-stretch: 85%;
+    font-variant-numeric: tabular-nums;
+}
+
+.slopes span span {
+    font-size: .9rem;
+    color: var(--muted);
+    white-space: nowrap;
+}
+
+.slopes svg {
+    width: 1.9rem;
+    height: 1.9rem;
+}
+
+.slopes path {
+    fill: var(--tee);
 }
 
 .menu-row {
@@ -589,8 +628,10 @@ body:not([data-screen="practice"]) #practice {
 
 /* Balle de frappe, vue de derrière : elle tourne sous le doigt */
 .strike {
-    display: grid;
-    place-items: center;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: .9rem;
     padding-block: .2rem;
 }
 
@@ -608,6 +649,56 @@ body:not([data-screen="practice"]) #practice {
 
 .shot-panel .strike-ball:active {
     cursor: grabbing;
+}
+
+/* Position de la balle entre les pieds */
+.stance {
+    height: 8.5rem;
+    pointer-events: auto;
+    cursor: ns-resize;
+    touch-action: none;
+    border-radius: 6px;
+}
+
+.stance svg {
+    display: block;
+    height: 100%;
+}
+
+.stance path {
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.stance .shoe {
+    fill: rgba(255, 255, 255, .24);
+}
+
+.stance .rail {
+    stroke: rgba(6, 28, 20, .7);
+    stroke-width: 7;
+}
+
+.stance .rail-ticks {
+    stroke: rgba(255, 255, 255, .5);
+    stroke-width: 1.5;
+}
+
+.stance .flight {
+    stroke: var(--tee);
+    stroke-width: 2.5;
+}
+
+.stance circle {
+    fill: var(--white);
+    stroke: var(--ink);
+    stroke-width: 1.5;
+}
+
+#stance-ball path {
+    stroke: #a9bbb0;
+    stroke-width: 2.6;
 }
 
 .strike-ball canvas {
@@ -821,6 +912,10 @@ body:not([data-screen="practice"]) #practice {
         height: 6.6rem;
     }
 
+    .stance {
+        height: 6.6rem;
+    }
+
     /* La jauge prend la place du plan, à gauche du panneau */
     .gauge {
         left: .5rem;
@@ -842,6 +937,17 @@ body:not([data-screen="practice"]) #practice {
 
     .strike {
         grid-area: 1 / 1 / 4 / 2;
+        gap: .4rem;
+    }
+
+    .stance {
+        height: 6.6rem;
+    }
+
+    /* Au chip, la balle laisse de la place au curseur */
+    .shot-panel .strike:has(.stance:not([hidden])) .strike-ball {
+        width: 5.2rem;
+        height: 5.2rem;
     }
 
     .shot-panel > .lie,
@@ -888,6 +994,19 @@ body:not([data-screen="practice"]) #practice {
 
     .wind span {
         max-width: none;
+    }
+
+    .slopes {
+        gap: .6rem;
+    }
+
+    .slopes > div > span {
+        min-width: 0;
+    }
+
+    .slopes svg {
+        width: 1.4rem;
+        height: 1.4rem;
     }
 
     .menu-row {
