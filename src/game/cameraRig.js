@@ -3,6 +3,7 @@
  */
 import * as THREE from 'three';
 import { clamp, lerp, smoothstep } from './noise.js';
+import { SEA_LEVEL } from './holeField.js';
 
 const FLYOVER = 6.5; // secondes
 
@@ -105,10 +106,12 @@ export class CameraRig {
 
     #overview() {
         const { field } = this;
-        const midZ = -field.length * 0.5, midX = field.line.x(midZ);
+        const mid = field.path.at(field.length * 0.5);
+        const midX = (mid.x + field.pin.x / 2) / 2, midZ = (mid.z + field.pin.z / 2) / 2;
+        const ground = Math.max(field.teeY, field.greenY);
         const span = field.length / this.camera.aspect;
-        this.wantEye.set(field.line.x(0), Math.max(70, Math.min(170, span * 0.5 + field.length * 0.24)), field.length * 0.12 + 16);
-        this.wantLook.set(midX, 0, midZ * 1.3);
+        this.wantEye.set(0, ground + Math.max(70, Math.min(170, span * 0.5 + field.length * 0.24)), field.length * 0.12 + 16);
+        this.wantLook.set(midX * 1.2, 0, midZ * 1.3);
     }
 
     /** Devant le green, dans l'axe du coup : pour choisir où faire tomber la balle. */
@@ -135,10 +138,9 @@ export class CameraRig {
         const { field, wantEye, wantLook } = this;
         const t = clamp(this.clock / FLYOVER, 0, 1);
         const travel = t * t * (3 - 2 * t);
-        const z = lerp(-field.length + 48, 4.4, travel);
-        const x = field.line.x(clamp(z, -field.length, 0));
+        const { x, z } = field.path.at(lerp(field.length - 48, -4.4, travel));
         const up = lerp(9, 1.95, smoothstep(0.86, 1, t)) + 15 * Math.sin(Math.min(1, travel * 1.05) * Math.PI) ** 2;
-        wantEye.set(x, field.heightAt(x, z) + up, z);
+        wantEye.set(x, Math.max(SEA_LEVEL, field.heightAt(x, z)) + up, z);
         wantLook.set(field.pin.x, field.pin.y + 1, field.pin.z);
         if (t > 0.86) {
             const k = smoothstep(0.86, 1, t);

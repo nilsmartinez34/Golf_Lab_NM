@@ -3,7 +3,7 @@
  */
 import { HOLES } from './course.js';
 
-const KEY = 'golf_lab_nm_scores';
+const KEY = 'golf_lab_nm_scores_2';
 const NAMES = { '-3': 'Albatros', '-2': 'Eagle', '-1': 'Birdie', 0: 'Par', 1: 'Bogey', 2: 'Double bogey', 3: 'Triple bogey' };
 
 export function scoreName(strokes, par) {

@@ -5,7 +5,7 @@ import { COURSE_PAR, HOLES } from '../src/game/course.js';
 import { HoleField } from '../src/game/holeField.js';
 import { BallSim, runShot } from '../src/game/ballSim.js';
 import { Round, scoreName } from '../src/game/round.js';
-import { CLUBS, DEAD_ZONE, attackAngle, launchParams, needleRate, needleToError, powerToPin, puttScale, readPutt, strike, suggest } from '../src/game/shot.js';
+import { CLUBS, DEAD_ZONE, attackAngle, launchParams, needleRate, needleToError, powerToPin, puttScale, readPutt, strike, suggest, defaultAim } from '../src/game/shot.js';
 import { describe, test, expect } from './runner.js';
 
 const memory = () => {
@@ -14,7 +14,10 @@ const memory = () => {
 };
 /** Terrain plat d'une seule nature. */
 function flatField(kind) {
-    const field = new HoleField(HOLES[5]);
+    const field = new HoleField({
+        n: 6, par: 4, length: 350, land: 'forest', rise: [[0, 0]], bunkers: [],
+        green: { w: 30, d: 30, tiers: 1, slope: 0, dir: 'front' }, pin: [0, 0]
+    });
     for (const grid of [field.sdBunker, field.sdWater, field.sdGreen, field.sdFairway]) grid.fill(99);
     field.height.fill(0);
     field[{ green: 'sdGreen', fairway: 'sdFairway', water: 'sdWater' }[kind]].fill(-5);
@@ -36,9 +39,54 @@ describe('Parcours', () => {
             expect(field.surfaceAt(field.pin.x, field.pin.z)).toBe('green');
             const g = field.gradientAt(field.pin.x, field.pin.z);
             expect(Math.hypot(g.x, g.z)).toBeLessThan(0.08);
-            if (hole.par > 3) expect(field.surfaceAt(field.line.x(-190), -190)).toBe('fairway');
+            if (hole.par === 3) return;
+            const { x, z } = field.path.at(190);
+            expect(field.surfaceAt(x, z)).toBe('fairway');
         });
     }
+    test('neuf trous en forêt puis neuf en links, tous au bord de la mer', () => {
+        HOLES.forEach((hole, i) => {
+            expect(hole.land).toBe(i < 9 ? 'forest' : 'links');
+            const { sdWater, coast } = new HoleField(hole);
+            expect(Boolean(coast)).toBe(i >= 9);
+            if (coast) expect(sdWater.some((d) => d < -10)).toBe(true);
+        });
+    });
+    test('chaque par 4 et par 5 tourne, et le parcours monte et descend', () => {
+        for (const hole of HOLES) {
+            const heights = hole.rise.map(([, y]) => y);
+            expect(Math.max(...heights) - Math.min(...heights)).toBeGreaterThan(3);
+            if (hole.par > 3) expect(Math.max(...hole.bends.map(([, deg]) => Math.abs(deg)))).toBeGreaterThan(15);
+        }
+    });
+    test('la visée proposée et le club conseillé ne visent jamais l\'eau depuis le départ', () => {
+        for (const hole of HOLES) {
+            const field = new HoleField(hole);
+            const sim = new BallSim(field);
+            sim.place(0, 0);
+            const shot = { ...suggest(field, sim.pos, 'tee'), surface: 'tee', power: 1 };
+            shot.aim = defaultAim(field, sim.pos, shot);
+            strike(sim, shot, null);
+            expect(runShot(sim).state === 'water').toBe(false);
+        }
+    });
+    test('d\'un bunker, le caddie choisit un club qui passe la lèvre', () => {
+        for (const hole of HOLES) {
+            const field = new HoleField(hole);
+            for (const { x, z } of field.bunkers) {
+                const surface = field.surfaceAt(x, z);
+                if (surface !== 'bunker') continue;
+                const sim = new BallSim(field);
+                sim.place(x, z);
+                const shot = { ...suggest(field, sim.pos, surface), surface, power: 1 };
+                if (shot.type !== 'full') continue;
+                shot.aim = defaultAim(field, sim.pos, shot);
+                strike(sim, shot, null);
+                runShot(sim);
+                expect(field.surfaceAt(sim.pos.x, sim.pos.z) === 'bunker' && Math.hypot(sim.pos.x - x, sim.pos.z - z) < 10).toBe(false);
+            }
+        }
+    });
 });
 
 describe('Balle', () => {

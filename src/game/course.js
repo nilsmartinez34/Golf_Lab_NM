@@ -1,160 +1,208 @@
 /**
- * Parcours 18 trous, par 72, librement inspiré de L'Albatros (Le Golf National).
+ * Parcours 18 trous, par 72 : neuf trous en forêt vallonnée, neuf en links au bord de la mer.
+ * Tracés originaux, dans l'esprit des grands parcours : chaque départ propose un choix.
  *
- * Repère : le départ est en (0, 0), le trou file vers les z négatifs, x positif = droite.
- *  - line    : ligne de jeu [x, altitude, z], du départ au centre du green
- *  - bend    : accentuation du dogleg (décale fairway, green et obstacles ensemble)
- *  - green   : w/d = largeur/profondeur (m), tiers = plateaux, slope = pente en %,
- *              dir = côté bas de la pente
- *  - pin     : position du drapeau relative au centre du green
- *  - bunkers : [x, z, largeur, longueur], water : [x, z, largeur, longueur]
+ * Tout se mesure le long du trou : `s` = mètres depuis le départ, `off` = écart, positif à droite.
+ *  - bends   : [s, degrés (positif = vers la droite), demi-longueur du virage]
+ *  - rise    : [s, altitude], width : [s, demi-largeur du fairway], tilt : [s, dévers en %, positif = penche à droite]
+ *  - from    : début du fairway, gaps : coupures [s, s], routes : seconds fairways { line: [[s, off]…], half }
+ *  - green   : w/d = largeur/profondeur (m), tiers = plateaux, slope = pente en %, dir = côté bas,
+ *              turn = orientation en degrés, bowl = hauteur de la cuvette qui l'entoure
+ *  - pin     : position du drapeau par rapport au centre du green
+ *  - bunkers : [s, off, largeur, longueur] ; moins de 8,5 m de large = pot bunker
+ *  - water   : lacs [s, off, largeur, longueur], creeks : ruisseaux { line, width }
+ *  - coast   : trait de côte [s, off], la mer à main droite en le parcourant ; beach = plage au lieu de falaise
+ *  - knolls  : buttes [s, off, rayon travers, rayon long, hauteur]
+ *  - drop    : zone de drop [s, off] quand la balle se noie avant elle
+ *  - trees   : arbres isolés [s, off, essence, échelle]
  */
-export const COURSE_NAME = "L'Albatros";
+export const COURSE_NAME = 'Pins et Falaises';
 
 export const HOLES = [
+    // --- Aller : la forêt ---
     {
-        n: 1, name: "L'Avertissement", par: 4, si: 7, length: 380, fairway: 28, bend: 2.2,
-        line: [[0, 3.5, 0], [-7, 1.1, -242], [-18, 0, -380]],
-        green: { w: 26, d: 32, tiers: 2, slope: 2.5, dir: 'front' }, pin: [2, -3],
-        water: [[-35, -370, 30, 110]],
-        bunkers: [[12, -225, 11, 22], [-5, -378, 9, 16]],
-        advice: "L'eau attend à gauche. Un bois 3 côté droit ouvre l'angle vers le green."
+        n: 1, name: 'Le Grand Départ', par: 4, si: 7, length: 405, land: 'forest',
+        bends: [[245, 22, 45]],
+        rise: [[0, 15], [140, 3], [250, 2], [330, 7], [405, 13]],
+        width: [[105, 15], [200, 18], [250, 14], [330, 12], [405, 12]],
+        green: { w: 28, d: 30, tiers: 2, slope: 2.8, dir: 'front' }, pin: [-4, -3],
+        bunkers: [[238, 25, 17, 28], [392, -20, 12, 16]],
+        advice: 'Le départ plonge dans la vallée. Frôlez le grand bunker à droite pour un second coup plus court.'
     },
     {
-        n: 2, name: "Le Défi de l'Île", par: 3, si: 17, length: 175, fairway: 22, bend: 1,
-        line: [[0, 5, 0], [0, 0.5, -130], [0, 0, -175]],
-        green: { w: 28, d: 24, tiers: 2, slope: 2.8, dir: 'left' }, pin: [3, -3],
-        water: [[18, -170, 34, 80]],
-        bunkers: [[-14, -172, 8, 18]],
-        advice: 'Par 3 en descente, exposé au vent. Visez le centre gauche du green.'
+        n: 2, name: 'La Dégringolade', par: 5, si: 11, length: 525, land: 'forest',
+        bends: [[255, -52, 50]],
+        rise: [[0, 29], [110, 19], [230, 15], [320, 10], [430, 3], [525, 5]],
+        width: [[105, 14], [230, 18], [330, 16], [460, 15], [525, 14]],
+        tilt: [[0, 0], [190, -3], [300, -5], [400, 0]],
+        green: { w: 33, d: 23, tiers: 2, slope: 2.6, dir: 'front' }, pin: [7, -5],
+        bunkers: [[258, 27, 15, 28], [500, -15, 13, 16], [500, 15, 13, 16]],
+        advice: 'Un draw suit la pente et gagne du terrain. Le green se touche en deux, entre les bunkers.'
     },
     {
-        n: 3, name: 'Le Tranchant', par: 5, si: 11, length: 505, fairway: 30, bend: 2,
-        line: [[0, 0, 0], [18, 0.6, -257], [35, 1.5, -505]],
-        green: { w: 24, d: 36, tiers: 3, slope: 2.4, dir: 'front' }, pin: [-3, -5],
-        water: [[38, -240, 30, 180]],
-        bunkers: [[-5, -235, 10, 24], [28, -490, 12, 14]],
-        advice: 'Longez le lac au drive pour raccourcir. Posez le deuxième à 90 m du green.'
+        n: 3, name: 'Le Choix', par: 4, si: 15, length: 325, land: 'forest',
+        bends: [[120, -16, 35], [235, 32, 40]],
+        rise: [[0, 2], [120, 0], [230, 4], [290, 5], [325, 10]],
+        width: [[105, 14], [200, 15], [260, 12], [325, 10]],
+        routes: [{ line: [[118, 6], [165, 22], [215, 35], [262, 27], [300, 7]], half: 8 }],
+        green: { w: 36, d: 19, tiers: 1, slope: 3, dir: 'front' }, pin: [-9, 0],
+        bunkers: [[182, 13, 9, 15], [205, 17, 10, 15], [228, 15, 9, 14], [311, 2, 16, 8]],
+        advice: 'Deux fairways : à gauche, large et sûr ; à droite, un couloir direct entre sable et sapins.'
     },
     {
-        n: 4, name: 'La Vallée des Chênes', par: 4, si: 3, length: 420, fairway: 26, bend: 2,
-        line: [[0, 0, 0], [14, 2.9, -250], [26, 6, -420]],
-        green: { w: 25, d: 28, tiers: 2, slope: 3.1, dir: 'right' }, pin: [2, -5],
-        water: [],
-        bunkers: [[26, -225, 12, 26], [-4, -250, 10, 20], [20, -405, 14, 12]],
-        advice: 'Montée constante : prenez un club de plus pour la seconde frappe.'
+        n: 4, name: 'La Cathédrale', par: 3, si: 13, length: 185, land: 'forest',
+        rise: [[0, 20], [110, 4], [185, 7]],
+        green: { w: 31, d: 26, tiers: 2, slope: 3, dir: 'front' }, pin: [7, -4],
+        bunkers: [[166, -13, 15, 13], [168, 14, 17, 14], [202, 3, 22, 9]],
+        advice: 'Entre les grands pins, tout en descente : prenez un club de moins et visez le milieu.'
     },
     {
-        n: 5, name: 'La Cime', par: 4, si: 9, length: 365, fairway: 27, bend: 2.4,
-        line: [[0, 0, 0], [-12, 2, -232], [-22, 3.5, -365]],
-        green: { w: 24, d: 30, tiers: 2, slope: 2.9, dir: 'front' }, pin: [-2, -5],
-        water: [],
-        bunkers: [[-24, -215, 9, 22], [-10, -360, 8, 15]],
-        advice: 'Dogleg gauche franc. Un fade contrôlé au départ laisse un fer moyen.'
+        n: 5, name: 'Le Genou du Géant', par: 4, si: 1, length: 440, land: 'forest',
+        bends: [[250, -38, 45]],
+        rise: [[0, 6], [90, -3], [250, 9], [350, 13], [440, 20]],
+        width: [[105, 14], [250, 15], [330, 13], [440, 13]],
+        tilt: [[180, 0], [260, 3], [360, 2]],
+        green: { w: 28, d: 31, tiers: 2, slope: 3.4, dir: 'front' }, pin: [3, -5],
+        bunkers: [[222, -25, 14, 20], [246, -28, 13, 19], [456, 0, 18, 9]],
+        advice: 'Deux gouffres de sable gardent le virage. Par-dessus, il faut un drive parfait ; à droite, le trou devient très long.'
     },
     {
-        n: 6, name: 'Le Couloir', par: 4, si: 13, length: 350, fairway: 24, bend: 1,
-        line: [[0, 1, 0], [0, 0.3, -220], [0, 0, -350]],
-        green: { w: 22, d: 33, tiers: 1, slope: 2.2, dir: 'left' }, pin: [2, -4],
-        water: [],
-        bunkers: [[15, -210, 8, 20], [-15, -230, 7, 18], [-3, -330, 10, 10]],
-        advice: 'Fairway étroit entre les fétuques : la précision avant la longueur.'
+        n: 6, name: 'Le Ruisseau', par: 3, si: 17, length: 150, land: 'forest',
+        rise: [[0, 16], [95, 1], [150, 4]],
+        green: { w: 35, d: 16, tiers: 1, slope: 2.2, dir: 'front', turn: 18 }, pin: [8, 0],
+        creeks: [{ line: [[105, -110], [118, -50], [124, -12], [130, 22], [146, 60], [160, 110]], width: 9 }],
+        bunkers: [[140, 0, 13, 7], [164, -11, 12, 7], [166, 12, 12, 7]],
+        advice: "Green étroit en biais derrière l'eau. À gauche, c'est court ; à droite, il faut un club de plus."
     },
     {
-        n: 7, name: "L'Éperon", par: 4, si: 1, length: 410, fairway: 25, bend: 2.2,
-        line: [[0, 2.5, 0], [17, 0.6, -245], [34, 0, -410]],
-        green: { w: 25, d: 29, tiers: 2, slope: 3.2, dir: 'back' }, pin: [2, -5],
-        water: [[40, -260, 36, 140]],
-        bunkers: [[-2, -225, 10, 25], [21, -405, 11, 16]],
-        advice: "Le plus dur de l'aller. Jouez le plateau gauche, l'eau punit à droite."
+        n: 7, name: 'Le Virage du Diable', par: 4, si: 5, length: 380, land: 'forest',
+        bends: [[232, 64, 45]],
+        rise: [[0, 7], [120, 0], [235, 1], [300, 5], [380, 13]],
+        width: [[105, 14], [225, 18], [290, 13], [380, 12]],
+        green: { w: 26, d: 29, tiers: 3, slope: 2.6, dir: 'front' }, pin: [-3, 4],
+        bunkers: [[262, -26, 15, 24], [364, 15, 12, 14], [370, -17, 10, 15]],
+        trees: [[205, 21, 'pine', 1.35], [214, 27, 'pine', 1.45], [226, 31, 'pine', 1.3]],
+        advice: 'Virage à angle droit. Un bois 3 au coude, ou un fade par-dessus les grands pins pour les audacieux.'
     },
     {
-        n: 8, name: 'Le Promontoire', par: 3, si: 15, length: 180, fairway: 20, bend: 1,
-        line: [[0, 7.5, 0], [0, 1, -120], [0, 0, -180]],
-        green: { w: 27, d: 26, tiers: 2, slope: 3, dir: 'front' }, pin: [-3, -3],
-        water: [[21, -175, 30, 70]],
-        bunkers: [[-6, -160, 12, 14]],
-        advice: 'Départ en surplomb : jouez un demi-club de moins et surveillez le vent.'
+        n: 8, name: 'Les Azalées', par: 4, si: 3, length: 415, land: 'forest',
+        bends: [[165, 26, 45], [310, -40, 45]],
+        rise: [[0, 14], [180, 5], [300, 2], [350, 0], [415, 2]],
+        width: [[105, 15], [240, 16], [300, 13], [415, 12]],
+        water: [[402, -33, 34, 46]],
+        creeks: [{ line: [[330, -95], [338, -45], [344, 0], [350, 45], [345, 100]], width: 6 }],
+        green: { w: 27, d: 30, tiers: 2, slope: 2.9, dir: 'left' }, pin: [-5, -3],
+        bunkers: [[228, -25, 13, 22], [402, 19, 11, 17]],
+        advice: "Un S entre les pins. Le green penche vers l'étang : la droite pardonne, la gauche jamais."
     },
     {
-        n: 9, name: 'Le Retour au Fort', par: 5, si: 5, length: 520, fairway: 32, bend: 2.4,
-        line: [[0, 0, 0], [10, 2.5, -250], [-8, 4.8, -390], [0, 7, -520]],
-        green: { w: 26, d: 34, tiers: 3, slope: 2.6, dir: 'front' }, pin: [2, -4],
-        water: [],
-        bunkers: [[26, -230, 10, 28], [-20, -375, 12, 22], [-14, -512, 10, 16]],
-        advice: 'Long par 5 en montée. Trois coups bien rangés valent mieux que deux forcés.'
+        n: 9, name: 'Le Boomerang', par: 5, si: 9, length: 490, land: 'forest',
+        bends: [[252, -72, 55]],
+        rise: [[0, 10], [150, 4], [250, 4], [400, 4], [462, 1], [490, 4]],
+        width: [[105, 14], [250, 18], [340, 16], [440, 14], [490, 13]],
+        tilt: [[170, 0], [240, -4], [420, -3], [450, 0]],
+        creeks: [{ line: [[130, -75], [185, -42], [245, -30], [310, -29], [385, -26], [440, -17], [461, 0], [466, 26], [452, 80]], width: 6 }],
+        green: { w: 33, d: 28, tiers: 2, slope: 2.7, dir: 'front' }, pin: [-7, -4],
+        bunkers: [[272, 28, 16, 26], [506, -10, 15, 10], [504, 13, 14, 10], [484, 22, 9, 15]],
+        advice: 'Le ruisseau suit tout le virage puis coupe devant le green. En deux par-dessus, ou sagement en trois ?'
+    },
+    // --- Retour : les links ---
+    {
+        n: 10, name: 'La Descente à la Mer', par: 4, si: 8, length: 420, land: 'links',
+        bends: [[250, 24, 50]],
+        rise: [[0, 38], [150, 22], [280, 11], [420, 9]],
+        width: [[105, 16], [230, 18], [330, 14], [420, 13]],
+        coast: [[440, 300], [452, 110], [449, 25], [440, -40], [415, -95], [330, -190], [250, -330]],
+        green: { w: 29, d: 28, tiers: 2, slope: 2.4, dir: 'back' }, pin: [5, 3],
+        bunkers: [[222, -13, 6, 6], [233, -18, 6.5, 6.5], [258, 17, 7, 7], [268, 11, 6, 6], [404, -17, 6.5, 7], [408, 16, 6, 6]],
+        landmark: [408, -60],
+        advice: "La mer apparaît derrière le green, et l'horizon trompe l'œil. Faites rouler : le green fuit vers le large."
     },
     {
-        n: 10, name: "L'Échappée", par: 4, si: 14, length: 340, fairway: 29, bend: 2.4,
-        line: [[0, 2.5, 0], [-12, 0.6, -222], [-20, 0, -340]],
-        green: { w: 24, d: 28, tiers: 2, slope: 2.3, dir: 'right' }, pin: [2, -3],
-        water: [],
-        bunkers: [[-22, -200, 8, 20], [-14, -328, 10, 12]],
-        advice: 'Court : une occasion de birdie. Évitez le bunker du virage à gauche.'
+        n: 11, name: 'Le Cap', par: 4, si: 4, length: 395, land: 'links', from: 155,
+        bends: [[240, 54, 65]],
+        rise: [[0, 17], [120, 13], [240, 11], [395, 13]],
+        width: [[155, 17], [250, 17], [330, 13], [395, 12]],
+        coast: [[-220, 80], [-60, 45], [-5, 20], [26, 2], [52, -18], [88, -24], [122, -6], [150, 22], [200, 29], [260, 27], [320, 25], [375, 23], [410, 30], [432, 70], [440, 200]],
+        green: { w: 27, d: 30, tiers: 2, slope: 2.8, dir: 'right' }, pin: [5, -4],
+        bunkers: [[232, -19, 7, 7], [250, -21, 6.5, 6.5], [268, -19, 7, 7], [386, -18, 7, 8]],
+        advice: 'Départ par-dessus la crique. Plus vous visez à droite, plus le trou raccourcit… et plus la mer approche.'
     },
     {
-        n: 11, name: 'La Sentinelle', par: 3, si: 16, length: 160, fairway: 20, bend: 1,
-        line: [[0, 0.5, 0], [0, 0.2, -100], [0, 0.5, -160]],
-        green: { w: 23, d: 27, tiers: 1, slope: 2.1, dir: 'front' }, pin: [-2, -4],
-        water: [[18, -155, 24, 66]],
-        bunkers: [[-13, -158, 7, 16]],
-        advice: 'Assurez le centre du green, la pente ramène les balles vers le milieu.'
+        n: 12, name: "L'Aiguille", par: 3, si: 18, length: 125, land: 'links',
+        rise: [[0, 27], [55, 17], [125, 11]],
+        coast: [[-160, 130], [-20, 62], [50, 34], [98, 23], [130, 22], [147, 2], [132, -22], [96, -25], [45, -40], [-20, -72], [-160, -150]],
+        green: { w: 22, d: 21, tiers: 1, slope: 2, dir: 'front' }, pin: [3, -2],
+        bunkers: [[113, -9, 6, 6], [112, 9, 6, 6], [128, 16, 6, 6], [126, -16, 6, 6]],
+        landmark: [70, -28],
+        advice: "Le plus court du parcours, posé sur l'océan. Un fer 9 par temps calme, bien plus long face au vent."
     },
     {
-        n: 12, name: 'Le Guet-apens', par: 4, si: 10, length: 385, fairway: 27, bend: 2.2,
-        line: [[0, 1.5, 0], [12, 0.3, -242], [22, 0, -385]],
-        green: { w: 25, d: 31, tiers: 2, slope: 2.7, dir: 'left' }, pin: [2, -4],
-        water: [],
-        bunkers: [[25, -225, 9, 24], [-6, -240, 8, 18], [31, -378, 9, 15]],
-        advice: 'Léger fade au départ. Le bunker à droite du green est très profond.'
+        n: 13, name: 'Les Montagnes Russes', par: 5, si: 10, length: 530, land: 'links',
+        bends: [[205, -32, 45], [390, 38, 45]],
+        rise: [[0, 16], [110, 10], [210, 19], [310, 10], [420, 17], [530, 11]],
+        width: [[105, 14], [230, 19], [310, 15], [400, 17], [530, 13]],
+        gaps: [[322, 350]],
+        coast: [[-250, 170], [80, 130], [300, 135], [530, 105], [760, 120]],
+        green: { w: 30, d: 34, tiers: 3, slope: 2.4, dir: 'front' }, pin: [-4, -6],
+        knolls: [[262, -52, 34, 60, 9], [320, 50, 36, 70, 10], [440, -46, 30, 60, 9]],
+        bunkers: [[238, 15, 7, 7], [248, 19, 7, 7], [336, -5, 24, 13], [410, 14, 7, 7], [514, -14, 7, 7], [520, 17, 7, 8]],
+        advice: 'Le fairway bondit entre les dunes. Au deuxième coup, passez la fosse de sable ou posez devant.'
     },
     {
-        n: 13, name: "L'Île aux Saules", par: 4, si: 8, length: 375, fairway: 26, bend: 2,
-        line: [[0, 3, 0], [15, 0.8, -238], [28, 0, -375]],
-        green: { w: 23, d: 33, tiers: 2, slope: 3, dir: 'right' }, pin: [-2, -4],
-        water: [[38, -260, 34, 170]],
-        bunkers: [[-3, -220, 8, 20], [17, -368, 10, 18]],
-        advice: "L'eau longe toute la droite. La gauche du fairway est la bonne route."
+        n: 14, name: 'La Cuvette', par: 4, si: 14, length: 345, land: 'links',
+        bends: [[190, 18, 45]],
+        rise: [[0, 14], [150, 9], [300, 7], [345, 8]],
+        width: [[105, 17], [210, 24], [280, 15], [345, 13]],
+        coast: [[600, -170], [345, -120], [120, -130], [-250, -190]],
+        creeks: [{ line: [[295, -115], [308, -45], [312, 0], [318, 45], [330, 120]], width: 4.5 }],
+        green: { w: 29, d: 27, tiers: 1, slope: 1.8, dir: 'front', bowl: 2.6 }, pin: [0, -5],
+        bunkers: [[198, -4, 7, 7], [208, 6, 7, 7], [218, -7, 7, 7], [231, 3, 7, 7], [330, 16, 6, 6]],
+        advice: 'Quatre pots au milieu du fairway : passez à gauche, à droite, par-dessus, ou restez court. La cuvette ramène vers le trou.'
     },
     {
-        n: 14, name: 'Le Plateau des Albatros', par: 5, si: 12, length: 500, fairway: 31, bend: 2.2,
-        line: [[0, 0, 0], [13, 1.9, -255], [26, 4.5, -500]],
-        green: { w: 25, d: 35, tiers: 3, slope: 2.8, dir: 'front' }, pin: [-2, -5],
-        water: [],
-        bunkers: [[26, -235, 11, 26], [-2, -360, 10, 22], [18, -485, 12, 14]],
-        advice: 'Posez le deuxième coup avant les bunkers, à 80 m du green.'
+        n: 15, name: 'La Corniche', par: 4, si: 2, length: 435, land: 'links',
+        bends: [[250, -36, 60]],
+        rise: [[0, 20], [220, 14], [330, 13], [435, 16]],
+        width: [[105, 15], [250, 16], [340, 13], [435, 12]],
+        tilt: [[120, 0], [220, -3], [380, -2.5], [420, 0]],
+        coast: [[700, -110], [500, -40], [440, -25], [380, -25], [300, -27], [240, -31], [150, -36], [60, -30], [0, -26], [-220, -70]],
+        green: { w: 26, d: 32, tiers: 2, slope: 3, dir: 'left' }, pin: [-4, -5],
+        bunkers: [[232, 18, 7, 7], [246, 21, 7, 7], [262, 19, 7, 7], [424, 18, 7, 8]],
+        landmark: [478, 30],
+        advice: 'Tout penche vers le vide, à gauche, du départ au green. Partez à droite et laissez la pente travailler.'
     },
     {
-        n: 15, name: 'La Forteresse', par: 4, si: 4, length: 365, fairway: 26, bend: 2,
-        line: [[0, 2, 0], [12, 0.4, -235], [28, 0, -365]],
-        green: { w: 27, d: 28, tiers: 2, slope: 3.4, dir: 'left' }, pin: [1, -3],
-        water: [[34, -345, 62, 110]], carry: true,
-        bunkers: [[-6, -215, 9, 20], [15, -372, 9, 12]],
-        advice: "Green en presqu'île : le deuxième coup se joue entièrement par-dessus l'eau."
+        n: 16, name: 'La Traversée', par: 3, si: 12, length: 195, land: 'links',
+        rise: [[0, 19], [195, 14]],
+        coast: [[-220, 90], [-20, 32], [18, 14], [36, -14], [72, -36], [116, -34], [140, -20], [158, 12], [178, 24], [208, 22], [220, 0], [218, -45], [232, -120], [262, -280]],
+        green: { w: 31, d: 27, tiers: 2, slope: 2.2, dir: 'front' }, pin: [6, 5],
+        bunkers: [[183, -17, 7, 7], [205, -16, 7, 7], [180, 10, 6, 6]],
+        drop: [160, -30],
+        advice: 'Près de cent quarante mètres de vide avant le green. Les prudents jouent à gauche et comptent sur leur chip.'
     },
     {
-        n: 16, name: 'Le Sanctuaire', par: 3, si: 18, length: 155, fairway: 20, bend: 1,
-        line: [[0, 4.5, 0], [0, 0.8, -100], [0, 0, -155]],
-        green: { w: 28, d: 25, tiers: 2, slope: 3.2, dir: 'front' }, pin: [3, -3],
-        water: [[5, -134, 48, 56]], carry: true,
-        bunkers: [[-4, -172, 14, 9]],
-        advice: "Amphithéâtre naturel, eau devant et à droite. Ne soyez pas court."
+        n: 17, name: 'Le Double Fond', par: 4, si: 6, length: 400, land: 'links', beach: true,
+        bends: [[190, -16, 40], [305, 27, 45]],
+        rise: [[0, 14], [120, 9], [250, 12], [400, 9]],
+        width: [[105, 14], [240, 15], [320, 13], [400, 12]],
+        routes: [{ line: [[135, 6], [180, 26], [235, 36], [295, 29], [340, 9]], half: 9 }],
+        coast: [[-250, 130], [0, 84], [150, 74], [260, 74], [335, 60], [400, 44], [470, 62], [700, 130]],
+        green: { w: 24, d: 34, tiers: 1, slope: 3.2, dir: 'back', turn: -28 }, pin: [2, -7],
+        bunkers: [[212, 12, 7, 8], [226, 15, 7, 7], [242, 17, 7, 7], [386, -11, 8, 8], [394, 15, 7, 7]],
+        advice: 'En haut à gauche, sûr mais face au grand pot. En bas côté plage, étroit, mais le green s’ouvre.'
     },
     {
-        n: 17, name: "L'Épreuve d'Endurance", par: 4, si: 2, length: 430, fairway: 26, bend: 2.2,
-        line: [[0, 0, 0], [-10, 2.5, -255], [-18, 5, -430]],
-        green: { w: 25, d: 32, tiers: 2, slope: 3.5, dir: 'back' }, pin: [2, -5],
-        water: [],
-        bunkers: [[-24, -230, 10, 28], [10, -255, 9, 22], [-26, -420, 11, 18]],
-        advice: "Le par 4 le plus sévère. Le bogey n'y est jamais une catastrophe."
-    },
-    {
-        n: 18, name: "L'Amphithéâtre", par: 5, si: 6, length: 485, fairway: 28, bend: 2,
-        line: [[0, 3.5, 0], [-13, 0.6, -250], [-26, 0, -485]],
-        green: { w: 28, d: 36, tiers: 3, slope: 3, dir: 'front' }, pin: [2, -5],
-        water: [[-37, -280, 40, 260], [-40, -475, 34, 110]],
-        bunkers: [[12, -230, 11, 26], [-12, -475, 12, 18]],
-        advice: "L'eau borde tout le côté gauche. Attaquez en deux, ou assurez en trois par la droite."
+        n: 18, name: 'Le Retour au Phare', par: 5, si: 16, length: 505, land: 'links',
+        bends: [[165, -26, 55], [375, -34, 60]],
+        rise: [[0, 12], [120, 8], [250, 7], [400, 8], [505, 10]],
+        width: [[105, 15], [240, 17], [360, 15], [505, 13]],
+        coast: [[760, -130], [560, -42], [505, -26], [440, -26], [370, -29], [300, -30], [200, -28], [120, -23], [60, -20], [15, -15], [-30, -22], [-240, -90]],
+        green: { w: 29, d: 33, tiers: 3, slope: 2.6, dir: 'front' }, pin: [-5, -5],
+        bunkers: [[246, 20, 7, 7], [260, 23, 7, 7], [275, 20, 7, 7], [408, 16, 7, 7], [490, 17, 7, 8], [496, -16, 6, 6]],
+        trees: [[405, 4, 'pine', 0.85]],
+        landmark: [545, 34],
+        advice: "L'océan borde tout le côté gauche. Coupez au-dessus des vagues pour l'eagle, ou longez les dunes pour le par."
     }
 ];
 

@@ -38,6 +38,7 @@ La résistance au roulement vaut 0,131, soit un green de stimp 10. La vitesse in
 - **le spin au rebond** : le sol freine le point de contact (avance + rotation) jusqu'à ce que la balle roule, soit au plus 2/7 du glissement pour une sphère pleine. La rotation perdue suit la même loi. Avec assez de backspin et une chute raide, la vitesse change de sens ;
 - **le labour** : à chaque impact, 25 à 35 % de l'avance se perd dans le gazon (`plough`), et moins quand la balle tombe à moins de 6 m/s, comme sur un chip. La valeur du green et du fairway est calée pour retrouver les roulements d'avant ce modèle ;
 - **la glissade** : au sol, une balle qui tourne encore à l'envers est freinée puis tirée en arrière (`SKID`), sauf dans l'herbe haute et le sable ;
+- **les parois de bunker** : au-delà de 32 % de pente, le sable s'éboule et la balle redescend au fond ;
 - **le trou** : la balle tombe si elle passe assez lentement au-dessus ;
 - **les obstacles** : troncs, feuillages, mât, eau et hors limites.
 
@@ -45,7 +46,7 @@ La résistance au roulement vaut 0,131, soit un green de stimp 10. La vitesse in
 
 Au chip, la balle se déplace entre les pieds (`stance`), sur la même course que le practice. Pied gauche, le loft gagne jusqu'à 12° ; pied droit, il les perd. Le spin suit l'écart entre loft et angle d'attaque. Ces valeurs (`STANCE`) sont des réglages de jeu.
 
-Au putting, `readPutt` donne la distance et les pentes moyennes de la ligne balle-trou. Avec un roulement de 0,131, une visée de 3,5 cm par mètre et par % de dévers (2°), divisée par le facteur de longueur (1 + 8 % par % de montée), et 20 cm de plus que le trou, rentre le putt sur pente régulière. Sur les 18 greens, de 1,5 à 12 m, la règle a rentré 98 % des putts quand les deux pentes restent sous 3 %, et 89 % toutes pentes confondues.
+Au putting, `readPutt` donne la distance et les pentes moyennes de la ligne balle-trou. Avec un roulement de 0,131, une visée de 3,5 cm par mètre et par % de dévers (2°), divisée par le facteur de longueur (1 + 8 % par % de montée), et 20 cm de plus que le trou, rentre le putt sur pente régulière. Sur les 18 greens, de 1,5 à 12 m, la règle a rentré 98 % des putts quand les deux pentes restent sous 3 %, et 93 % toutes pentes confondues.
 
 Un contact décentré multiplie le spin et l'effet par un ratio (`spinLoss`) : 1 dans la zone parfaite, puis une baisse linéaire jusqu'à 0,5 au bord de l'arc.
 

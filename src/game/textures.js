@@ -147,16 +147,19 @@ export const foliage = (kind) => once(`leaf-${kind}`, () => {
             }
         }
     } else {
-        const hue = kind === 'birch' ? 84 : 96;
+        const hue = { birch: 84, gorse: 104, azalea: 100 }[kind] ?? 96;
+        // Fleurs des buissons : roses et blanches pour l'azalée, jaunes pour l'ajonc
+        const petals = { azalea: () => (rng() < 0.22 ? shade(330, 40, 88) : shade(332, 74, 60)), gorse: () => shade(50, 92, 54) }[kind];
         for (let i = 0; i < 210; i++) {
             const r = Math.sqrt(rng()) * size * 0.42, a = rng() * Math.PI * 2;
             const x = size / 2 + Math.cos(a) * r, y = size / 2 + Math.sin(a) * r;
             ctx.save();
             ctx.translate(x, y);
             ctx.rotate(rng() * Math.PI * 2);
-            ctx.fillStyle = shade(hue, 38, kind === 'birch' ? 40 : 34);
+            const flower = petals && rng() < (kind === 'azalea' ? 0.62 : 0.42);
+            ctx.fillStyle = flower ? petals() : shade(hue, 38, { birch: 40, gorse: 25 }[kind] ?? 34);
             ctx.beginPath();
-            ctx.ellipse(0, 0, 12 + rng() * 5, 6 + rng() * 3, 0, 0, Math.PI * 2);
+            ctx.ellipse(0, 0, 12 + rng() * 5, (flower ? 9 : 6) + rng() * 3, 0, 0, Math.PI * 2);
             ctx.fill();
             ctx.restore();
         }

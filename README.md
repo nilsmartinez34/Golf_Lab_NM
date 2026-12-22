@@ -1,6 +1,7 @@
 # Golf Lab NM
 
 Un jeu de golf 3D sur 18 trous (par 72) et trois modes de practice : swing, chip et putt.
+Neuf trous dans une forêt vallonnée, puis neuf links au bord de la mer : doglegs, doubles fairways, ruisseaux et falaises.
 Tout est en HTML, CSS et JavaScript, sans installation, sans compilation et sans connexion internet.
 
 ## Lancer le jeu
@@ -49,11 +50,11 @@ documentation/          moteur physique en détail
 
 Dans `src/game/` :
 
-- **Règles et physique, sans affichage** : `course.js` (les 18 trous), `holeField.js` (relief et natures de sol), `ballSim.js` (rebond, roulement, trou, eau, arbres), `shot.js` (du geste au coup), `round.js` (score et sauvegarde).
+- **Règles et physique, sans affichage** : `course.js` (les 18 trous), `path.js` (tracé, courbes et contours), `holeField.js` (relief et natures de sol), `ballSim.js` (rebond, roulement, trou, eau, arbres), `shot.js` (du geste au coup), `round.js` (score et sauvegarde).
 - **Décor** : `world.js`, `terrain.js`, `water.js`, `vegetation.js`, `sky.js`, `props.js`, `shade.js`, `textures.js`, `noise.js`.
 - **Jeu** : `game.js` (déroulement), `swingInput.js`, `strikeBall.js` (balle de frappe), `cameraRig.js`, `hud.js`, `minimap.js`, `audio.js`.
 
-Pour modifier un trou ou en ajouter un, tout se passe dans `src/game/course.js`.
+Pour modifier un trou ou en ajouter un, tout se passe dans `src/game/course.js` : coudes, altitudes, dévers, côte, ruisseaux et bunkers s'y placent en mètres le long du trou.
 
 ## Tests
 
@@ -71,4 +72,4 @@ powershell -ExecutionPolicy Bypass -File launcher\build.ps1
 ## Licences
 
 Three.js est distribué sous licence MIT : voir `vendor/three.LICENSE`.
-Le parcours est librement inspiré de L'Albatros (Le Golf National) ; ce n'est pas une reproduction.
+Les 18 trous sont des tracés originaux, dans l'esprit des parcours de forêt vallonnée et des links ; aucun trou réel n'est reproduit.

@@ -248,7 +248,9 @@ export class BallSim {
 
         const g = field.gradientAt(pos.x, pos.z);
         const speed = Math.hypot(vel.x, vel.z);
-        const roll = SURFACES[surface].roll;
+        let { roll } = SURFACES[surface];
+        // Sur la paroi d'un bunker, le sable s'éboule : la balle redescend au fond
+        if (surface === 'bunker' && Math.hypot(g.x, g.z) > 0.32) roll = 0.25;
         const slope = Math.hypot(g.x, g.z);
 
         if (this.#cup(speed)) return;
@@ -413,6 +415,9 @@ export class BallSim {
     dropPoint() {
         const { field } = this;
         let { x, z } = this.lastDry;
+        // Trou tout en porté : zone de drop de l'autre côté de l'eau
+        const { drop } = field.hole;
+        if (drop && field.progress(x, z).s < drop[0]) return field.path.at(...drop);
         const towards = Math.hypot(this.start.x - x, this.start.z - z) || 1;
         const ux = (this.start.x - x) / towards, uz = (this.start.z - z) / towards;
         for (let i = 0; i < towards; i++) {

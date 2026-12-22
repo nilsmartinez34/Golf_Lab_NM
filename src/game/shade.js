@@ -30,10 +30,15 @@ export class ShadeMap {
         sun.shadow.mapSize.set(4096, 4096);
         sun.shadow.bias = -0.0008;
         sun.shadow.normalBias = 0.15;
-        const center = new THREE.Vector3(field.x0 + field.nx / 2, field.greenY / 2, field.z0 + field.nz / 2);
+        let low = Infinity, high = -Infinity;
+        for (const y of field.height) {
+            low = Math.min(low, y);
+            high = Math.max(high, y);
+        }
+        const center = new THREE.Vector3(field.x0 + field.nx / 2, (low + high) / 2, field.z0 + field.nz / 2);
         sun.target.position.copy(center);
         sun.position.copy(center).addScaledVector(sunDir, 500);
-        this.#fit(sun, center, field);
+        this.#fit(sun, center, field, low, high + 24);
 
         const scene = new THREE.Scene();
         scene.add(sun, sun.target);
@@ -73,12 +78,12 @@ export class ShadeMap {
     }
 
     /** Cadre la carte d'ombres au plus juste sur le trou. */
-    #fit(sun, center, field) {
+    #fit(sun, center, field, low, high) {
         const view = new THREE.Matrix4().lookAt(sun.position, center, new THREE.Vector3(0, 1, 0)).setPosition(sun.position).invert();
         const box = new THREE.Box3();
         for (const x of [field.x0, field.x0 + field.nx]) {
             for (const z of [field.z0, field.z0 + field.nz]) {
-                for (const y of [-6, 30]) box.expandByPoint(new THREE.Vector3(x, y, z).applyMatrix4(view));
+                for (const y of [low, high]) box.expandByPoint(new THREE.Vector3(x, y, z).applyMatrix4(view));
             }
         }
         Object.assign(sun.shadow.camera, {

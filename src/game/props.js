@@ -83,7 +83,7 @@ export class Flag {
     }
 }
 
-/** Marques de départ et jalons à 150 m du green. */
+/** Marques de départ, jalons à 150 m du green et phare des trous de bord de mer. */
 export function makeMarkers(field) {
     const group = new THREE.Group();
     const add = (geometry, color, x, z, lift) => {
@@ -94,12 +94,24 @@ export function makeMarkers(field) {
     };
     for (const side of [-1, 1]) add(new THREE.SphereGeometry(0.11, 14, 10), '#f2c230', side * 2.4, -1.6, 0.07);
     if (field.hole.par > 3) {
-        const z = -(field.length - 150);
+        const s = field.length - 150;
         for (const side of [-1, 1]) {
-            const x = field.line.x(z) + side * (field.fairwayHalf + 5);
+            const { x, z } = field.path.at(s, side * (field.halfAt(s) + 5));
             if (field.waterDistance(x, z) < 2 || field.bunkerDistance(x, z) < 1) continue;
             add(new THREE.CylinderGeometry(0.05, 0.05, 1.3, 8), '#f4efe0', x, z, 0.6);
             add(new THREE.CylinderGeometry(0.052, 0.052, 0.22, 8), FLAG_COLOR, x, z, 1.05);
+        }
+    }
+    if (field.hole.landmark) {
+        const { x, z } = field.path.at(...field.hole.landmark);
+        const tower = [ // [rayon bas, rayon haut, hauteur, couleur]
+            [2.6, 2.3, 4.5, '#f1ede2'], [2.3, 2.05, 3.5, FLAG_COLOR], [2.05, 1.8, 4, '#f1ede2'], [1.8, 1.6, 3.2, FLAG_COLOR],
+            [2.3, 2.3, 0.35, '#3b4046'], [1.15, 1.15, 1.9, '#ffe9ad'], [1.6, 0.1, 1.5, FLAG_COLOR]
+        ];
+        let base = -1;
+        for (const [low, top, height, color] of tower) {
+            add(new THREE.CylinderGeometry(top, low, height, 20), color, x, z, base + height / 2);
+            base += height;
         }
     }
     return group;

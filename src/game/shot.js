@@ -110,17 +110,58 @@ export function clubRange(club, type) {
 }
 
 /** Type de coup et club proposés pour la situation. */
+/** Pente à franchir devant la balle, en degrés : la lèvre d'un bunker. */
+function lipAngle(field, ball, aim) {
+    let steepest = 0;
+    for (let d = 0.6; d < 14; d += 0.4) {
+        const rise = field.heightAt(ball.x + Math.sin(aim) * d, ball.z - Math.cos(aim) * d) - ball.y + 0.15;
+        steepest = Math.max(steepest, Math.atan2(rise, d));
+    }
+    return steepest * 180 / Math.PI;
+}
+
+/** Portée d'un plein coup dans ce lie, en mètres. */
+const carryFrom = (club, surface) => clubRange(club, 'full').carry * SURFACES[surface].speed ** 1.6;
+
+/**
+ * Visée proposée : le drapeau s'il est à portée, sinon le point du trou le plus loin
+ * que le club atteint sans finir dans l'eau.
+ */
+export function defaultAim(field, pos, { type, club, surface }) {
+    const { pin, path } = field;
+    const towards = (p) => Math.atan2(p.x - pos.x, -(p.z - pos.z));
+    if (type !== 'full') return towards(pin);
+    const distance = Math.hypot(pin.x - pos.x, pin.z - pos.z);
+    const reach = carryFrom(club, surface);
+    const ratio = Math.min(1, reach / distance);
+    const short = field.waterDistance(pos.x + (pin.x - pos.x) * ratio, pos.z + (pin.z - pos.z) * ratio) < 4;
+    if (ratio > 0.9 && !short) return towards(pin);
+    let target = null;
+    for (let s = field.progress(pos.x, pos.z).s + 3; s < path.length; s += 3) {
+        const point = path.at(s);
+        const far = Math.hypot(point.x - pos.x, point.z - pos.z) > reach;
+        if (!target || field.waterDistance(point.x, point.z) > 4) target = point;
+        if (far) break;
+    }
+    return towards(target ?? pin);
+}
+
 export function suggest(field, ball, surface) {
     const distance = Math.hypot(field.pin.x - ball.x, field.pin.z - ball.z);
     const byKey = (key) => CLUBS.find((c) => c.key === key);
     if (surface === 'green' || (surface === 'fringe' && distance < 14)) return { type: 'putt', club: byKey('SW') };
     if (distance < 24) return { type: 'chip', club: byKey(surface === 'bunker' ? 'LW' : 'SW') };
     const playsLike = distance + (field.pin.y - ball.y);
-    const lie = SURFACES[surface].speed ** 1.6;
     // Driver au départ seulement ; pas de bois dans le sable ni l'herbe épaisse
     const banned = surface === 'tee' ? [] : surface === 'bunker' || surface === 'deep' ? ['Dr', '3W'] : ['Dr'];
     const usable = CLUBS.filter((c) => !banned.includes(c.key));
-    const club = [...usable].reverse().find((c) => clubRange(c, 'full').carry * lie >= playsLike * 0.985) ?? usable[0];
+    let club = [...usable].reverse().find((c) => carryFrom(c, surface) >= playsLike * 0.985) ?? usable[0];
+    if (surface === 'bunker') {
+        // D'abord sortir : le club le plus long dont la balle passe la lèvre
+        const need = lipAngle(field, { ...ball, y: field.heightAt(ball.x, ball.z) }, defaultAim(field, ball, { type: 'full', club, surface })) + 4;
+        const clears = (c) => launchParams({ type: 'full', club: c, power: 1, surface }).launchAngleDeg >= need;
+        club = usable.slice(usable.indexOf(club)).find(clears) ?? usable.at(-1);
+    }
     return { type: 'full', club };
 }
 

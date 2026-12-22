@@ -12,7 +12,7 @@ import { Hud } from './hud.js';
 import { StrikeBall } from './strikeBall.js';
 import { StanceSlider } from './stance.js';
 import { Sound } from './audio.js';
-import { CLUBS, clubRange, needleToError, powerToPin, previewShot, puttScale, readPutt, spinLoss, strike, suggest } from './shot.js';
+import { CLUBS, defaultAim, needleToError, powerToPin, previewShot, puttScale, readPutt, spinLoss, strike, suggest } from './shot.js';
 
 const GIMME = 3; // mètres
 const VIEWS = ['address', 'overview', 'green'];
@@ -140,7 +140,7 @@ export class Game {
         const surface = this.field.surfaceAt(pos.x, pos.z);
         Object.assign(this.shot, suggest(this.field, pos, surface), { surface });
         this.shot.scale = puttScale(this.#pinDistance());
-        this.shot.aim = this.#defaultAim();
+        this.shot.aim = defaultAim(this.field, pos, this.shot);
         this.strikeBall.set(0, 0);
         this.stance.set(0);
         this.world.vegetation.setFocus(pos.x, pos.z);
@@ -165,21 +165,6 @@ export class Game {
     }
 
     #canGimme() { return this.#pinDistance() <= GIMME && this.shot.surface !== 'bunker'; }
-
-    /** Vers le drapeau s'il est à portée, sinon vers le milieu du fairway à la bonne distance. */
-    #defaultAim() {
-        const { pos } = this.sim, { pin, line } = this.field;
-        const distance = this.#pinDistance();
-        const reach = this.shot.type === 'full' ? clubRange(this.shot.club, 'full').carry : Infinity;
-        let target = pin;
-        if (reach < distance * 0.9) {
-            for (let z = pos.z; z > pin.z; z -= 2) {
-                target = { x: line.x(z), z };
-                if (Math.hypot(target.x - pos.x, z - pos.z) >= reach) break;
-            }
-        }
-        return Math.atan2(target.x - pos.x, -(target.z - pos.z));
-    }
 
     get putting() { return this.shot.type === 'putt'; }
 

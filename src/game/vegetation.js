@@ -3,19 +3,68 @@
  * `plantTrees` est pur : la physique utilise la même liste que l'affichage.
  */
 import * as THREE from 'three';
-import { makeRng, makeNoise, clamp } from './noise.js';
+import { makeRng, makeNoise, clamp, smoothstep } from './noise.js';
 import { foliage, bark } from './textures.js';
 
 /** Gabarits en mètres pour un arbre d'échelle 1. */
 const SPECIES = {
     oak: { height: 12, crownR: 4.6, crownY: 7.6, crownH: 4.6, trunkR: 0.34 },
     birch: { height: 15, crownR: 2.7, crownY: 9.2, crownH: 6, trunkR: 0.2 },
-    pine: { height: 17, crownR: 3.9, crownY: 9.4, crownH: 7.6, trunkR: 0.28 }
+    pine: { height: 17, crownR: 3.9, crownY: 9.4, crownH: 7.6, trunkR: 0.28 },
+    // Buissons fleuris : azalées de la forêt, ajoncs des links
+    azalea: { height: 1.8, crownR: 1.7, crownY: 0.85, crownH: 1.05, trunkR: 0.09, bush: true },
+    gorse: { height: 1.6, crownR: 1.6, crownY: 0.65, crownH: 0.9, trunkR: 0.09, bush: true }
 };
 const NAMES = Object.keys(SPECIES);
+const TALL = NAMES.filter((name) => !SPECIES[name].bush);
 const NEAR_TREES = 95; // mètres : au-delà, une image suffit
 
+/** Plante décrite pour l'affichage et pour la physique. */
+function makePlant(field, x, z, species, scale, turn, tint) {
+    const s = SPECIES[species];
+    return {
+        x, z, y: field.heightAt(x, z) - 0.15, species, scale, turn, tint,
+        trunkR: s.trunkR * scale, trunkH: s.crownY * scale,
+        crownR: s.crownR * scale, crownY: s.crownY * scale, crownH: s.crownH * scale
+    };
+}
+
 export function plantTrees(field) {
+    const plants = field.links ? [] : plantForest(field);
+    for (const [s, off, species, scale] of field.hole.trees ?? []) {
+        const { x, z } = field.path.at(s, off);
+        plants.push(makePlant(field, x, z, species, scale, s, 0.4));
+    }
+    return plants.concat(plantBushes(field));
+}
+
+/** Massifs : azalées autour des greens et en lisière, ajoncs en plaques dans les dunes. */
+function plantBushes(field) {
+    const { links } = field;
+    const rng = makeRng(field.hole.n * 1409);
+    const patch = makeNoise(field.hole.n * 1511);
+    const bushes = [];
+    for (let gz = field.z0 + 3; gz < field.z0 + field.nz - 3; gz += 3) {
+        for (let gx = field.x0 + 3; gx < field.x0 + field.nx - 3; gx += 3) {
+            const x = gx + (rng() - 0.5) * 2.6, z = gz + (rng() - 0.5) * 2.6;
+            const pick = rng(), size = rng(), turn = rng() * Math.PI * 2, tint = rng();
+            const fairway = field.fairwayDistance(x, z), green = field.greenDistance(x, z);
+            if (fairway < (links ? 13 : 9) || field.waterDistance(x, z) < (links ? 5 : 2.5) || field.bunkerDistance(x, z) < 3.5) continue;
+            if (field.teeDistance(x, z) < 9 || green < 13) continue;
+            const { s, lateral } = field.path.project(x, z, {});
+            if (s < field.fairwayStart && Math.abs(lateral) < 14 + s * 0.05) continue; // ligne de départ dégagée
+            const thick = patch(x / 21, z / 21);
+            // Derrière et sur les côtés du green, les azalées forment un décor continu
+            const behind = !links && green < 34 && s > field.length - field.hole.green.d * 0.5;
+            const chance = links ? (thick - 0.3) * 1.5 * (fairway < 75 ? 1 : 0.35) : behind ? 0.3 + thick * 0.7 : fairway < 19 ? (thick - 0.22) * 1.2 : 0;
+            if (pick > chance) continue;
+            bushes.push(makePlant(field, x, z, links ? 'gorse' : 'azalea', 0.7 + size * 0.65, turn, tint));
+        }
+    }
+    return bushes;
+}
+
+function plantForest(field) {
     const rng = makeRng(field.hole.n * 613);
     const density = makeNoise(field.hole.n * 977);
     const trees = [];
@@ -24,24 +73,20 @@ export function plantTrees(field) {
             const x = gx + (rng() - 0.5) * 7, z = gz + (rng() - 0.5) * 7;
             const roll = rng(), size = rng(), pick = rng(), turn = rng();
             const fairway = field.fairwayDistance(x, z);
-            if (fairway < 15 || field.greenDistance(x, z) < 20 || field.waterDistance(x, z) < 6) continue;
+            if (fairway < 11 || field.greenDistance(x, z) < 19 || field.waterDistance(x, z) < 5) continue;
             if (field.bunkerDistance(x, z) < 6) continue;
             // Couloir de départ dégagé
-            const lateral = Math.abs(x - field.line.x(clamp(z, -field.length, 0)));
-            if (z < 12 && z > -field.fairwayStart - 10 && lateral < 17 + -Math.min(z, 0) * 0.05) continue;
-            if (z >= 12 && lateral < 12 && z < 30) continue;
-            const grove = density(x / 46, z / 46) + Math.min(0.5, (fairway - 15) / 90);
-            if (roll > (grove - 0.05) * 1.25) continue;
+            const { along, s, lateral } = field.path.project(x, z, {});
+            if (along > -12 && s < field.fairwayStart + 10 && Math.abs(lateral) < 16 + s * 0.04) continue;
+            if (along <= -12 && along > -30 && Math.abs(lateral) < 12) continue;
+            // La lisière reste claire par endroits, le cœur du bois est serré
+            const grove = density(x / 46, z / 46) * 0.8 + 0.22 + Math.min(0.45, (fairway - 11) / 60);
+            if (roll > grove) continue;
 
             const mix = density(x / 80 + 50, z / 80) + (pick - 0.5) * 0.7;
-            const species = mix > 0.22 ? 'pine' : mix > -0.12 ? 'oak' : 'birch';
-            const scale = 0.72 + size * 0.5;
-            const s = SPECIES[species];
-            trees.push({
-                x, z, y: field.heightAt(x, z) - 0.15, species, scale, turn: turn * Math.PI * 2, tint: rng(),
-                trunkR: s.trunkR * scale, trunkH: s.crownY * scale,
-                crownR: s.crownR * scale, crownY: s.crownY * scale, crownH: s.crownH * scale
-            });
+            const species = mix > -0.08 ? 'pine' : mix > -0.3 ? 'oak' : 'birch';
+            const scale = (species === 'pine' ? 0.9 : 0.75) + size * 0.55;
+            trees.push(makePlant(field, x, z, species, scale, turn * Math.PI * 2, rng()));
         }
     }
     return trees;
@@ -98,12 +143,12 @@ function makeCrown(species) {
         }
         for (let i = 0; i < 2; i++) card(0, s.crownY + s.crownH * 0.93, 0, 1.7, 0, i * 1.57, Math.PI, center);
     } else {
-        const count = species === 'oak' ? 76 : 58;
+        const count = s.bush ? 24 : species === 'oak' ? 76 : 58;
         for (let i = 0; i < count; i++) {
             const cosT = 1 - 2 * (i + 0.5) / count, sinT = Math.sqrt(1 - cosT * cosT), a = i * 2.39996;
             const bump = 0.72 + 0.28 * Math.sin(a * 2 + cosT * 5) + (rng() - 0.5) * 0.24;
             const k = clamp(bump, 0.4, 0.95) * 0.86;
-            const size = (species === 'oak' ? 2.9 : 2.1) * (0.8 + rng() * 0.45);
+            const size = (s.bush ? 1.25 : species === 'oak' ? 2.9 : 2.1) * (0.8 + rng() * 0.45);
             card(Math.cos(a) * sinT * s.crownR * k, s.crownY + cosT * s.crownH * k, Math.sin(a) * sinT * s.crownR * k,
                 size, (rng() - 0.5) * 1.5, rng() * Math.PI * 2, rng() * Math.PI * 2, center);
         }
@@ -193,7 +238,7 @@ function getModels() {
 /** Photographie chaque essence une fois : ces images servent aux arbres d'horizon. */
 function getImpostor(renderer, sky) {
     const { trees } = getModels();
-    const target = new THREE.WebGLRenderTarget(768, 512, {
+    const target = new THREE.WebGLRenderTarget(256 * NAMES.length, 512, {
         generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, samples: 4, colorSpace: THREE.NoColorSpace,
         type: THREE.HalfFloatType
     });
@@ -207,12 +252,12 @@ function getImpostor(renderer, sky) {
         const model = trees[name];
         for (const [geometry, material] of [[model.trunk, model.trunkMaterial], [model.crown, model.crownMaterial]]) {
             const mesh = new THREE.InstancedMesh(geometry, material, 1);
-            mesh.setMatrixAt(0, at.makeTranslation((i - 1) * 12, 0, 0));
+            mesh.setMatrixAt(0, at.makeTranslation((i - (NAMES.length - 1) / 2) * 12, 0, 0));
             mesh.frustumCulled = false;
             scene.add(mesh);
         }
     });
-    const camera = new THREE.OrthographicCamera(-18, 18, 18, 0, 0.1, 100);
+    const camera = new THREE.OrthographicCamera(-6 * NAMES.length, 6 * NAMES.length, 18, 0, 0.1, 100);
     camera.position.set(0, 0, 40);
     const saved = { target: renderer.getRenderTarget(), tone: renderer.toneMapping, color: new THREE.Color(), alpha: renderer.getClearAlpha() };
     renderer.getClearColor(saved.color);
@@ -236,7 +281,7 @@ function billboardMaterial(map) {
             #include <common>
             #include <fog_pars_vertex>
             void main(){
-                vUv = vec2((uv.x + kind) / 3.0, uv.y);
+                vUv = vec2((uv.x + kind) / ${NAMES.length.toFixed(1)}, uv.y);
                 vShade = 0.86 + 0.3 * fract(offset.x * 0.37 + offset.z * 0.71);
                 vec3 right = normalize(vec3(viewMatrix[0][0], 0.0, viewMatrix[2][0]));
                 vec3 world = offset.xyz + (right * position.x + vec3(0.0, position.y, 0.0)) * offset.w;
@@ -370,8 +415,13 @@ export class Vegetation {
             for (let x = field.x0 - 380; x < field.x0 + field.nx + 380; x += 12) {
                 const px = x + (rng() - 0.5) * 11, pz = z + (rng() - 0.5) * 11, k = rng(), s = rng(), v = rng();
                 if (inside(px, pz)) continue;
-                if (noise.fbm(px / 95, pz / 95, 3) + 0.10 < k * 0.55) continue;
-                list.push([px, field.farHeight(px, pz) - 0.6, pz, Math.floor(s * 3), 0.75 + v * 0.55]);
+                const wood = noise.fbm(px / 95, pz / 95, 3) + (field.links ? -0.12 : 0.22);
+                if (wood < k * 0.55) continue;
+                const spot = {};
+                const y = field.farHeight(px, pz, spot);
+                // Au bord de la mer, les bois n'existent que loin dans les terres
+                if (field.links && k > smoothstep(120, 420, spot.sea)) continue;
+                list.push([px, y - 0.6, pz, s < 0.6 ? TALL.indexOf('pine') : Math.floor((s - 0.6) * 5), 0.8 + v * 0.55]);
             }
         }
         const mesh = this.#makeBillboards(list.length);
@@ -387,16 +437,18 @@ export class Vegetation {
         const { fescue, fescueMaterial } = getModels();
         const rng = makeRng(field.hole.n * 211);
         const noise = makeNoise(field.hole.n * 307);
-        const max = 4200;
+        const { links } = field;
+        const max = links ? 11000 : 2600;
+        const near = links ? 4.5 : 8;
         const mesh = new THREE.InstancedMesh(fescue, fescueMaterial, max);
         let n = 0;
         for (let tries = 0; tries < 60000 && n < max; tries++) {
             const x = field.x0 + rng() * field.nx, z = field.z0 + rng() * field.nz;
             const fairway = field.fairwayDistance(x, z);
-            if (fairway < 8 || fairway > 70 || field.greenDistance(x, z) < 11 || field.waterDistance(x, z) < 1.5) continue;
+            if (fairway < near || fairway > 70 || field.greenDistance(x, z) < 11 || field.waterDistance(x, z) < 1.5) continue;
             if (field.bunkerDistance(x, z) < 1.5 || field.teeDistance(x, z) < 7) continue;
-            if (noise(x / 19, z / 19) < 0.12 + rng() * 0.2) continue;
-            const h = 0.4 + rng() * 0.45;
+            if (noise(x / 19, z / 19) < (links ? -0.35 : 0.12) + rng() * 0.2) continue;
+            const h = 0.4 + rng() * (links ? 0.6 : 0.45);
             dummy.position.set(x, field.heightAt(x, z) - 0.03, z);
             dummy.rotation.set(0, rng() * 6.28, 0);
             dummy.scale.set(1.3, h, 1.3);

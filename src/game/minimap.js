@@ -15,14 +15,10 @@ export class Minimap {
     setField(field, trees) {
         this.field = field;
         const { width: w, height: h } = this.canvas;
-        // Du départ (bas) au fond du green (haut), sans déformation
-        const top = field.green.z - 38, bottom = 26;
-        let left = Infinity, right = -Infinity;
-        for (let z = bottom; z > top; z -= 10) {
-            const x = field.line.x(Math.max(-field.length, Math.min(0, z)));
-            left = Math.min(left, x);
-            right = Math.max(right, x);
-        }
+        // Tout le tracé, départ en bas, sans déformation
+        const { x: xs, z: zs } = field.path;
+        const left = Math.min(...xs), right = Math.max(...xs);
+        const top = Math.min(...zs) - 38, bottom = Math.max(...zs) + 26;
         this.scale = Math.min(h / (bottom - top), w / (right - left + 96));
         this.cx = (left + right) / 2;
         this.cz = (top + bottom) / 2;
@@ -37,7 +33,7 @@ export class Minimap {
                 const { x, z } = this.toWorld(px, py);
                 const c = COLORS[field.surfaceAt(x, z)];
                 const g = field.gradientAt(x, z, 1.5);
-                const light = 1 - (g.x + g.z) * 0.9;
+                const light = field.isOut(x, z) ? 1 : Math.max(0.6, Math.min(1.3, 1 - (g.x + g.z) * 0.7));
                 image.data[i] = c[0] * light;
                 image.data[i + 1] = c[1] * light;
                 image.data[i + 2] = c[2] * light;
