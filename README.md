@@ -1,62 +1,65 @@
-# Golf Lab NM ⛳
+# Golf Lab NM
 
-A high-performance, web-based golf simulator designed for data-driven swing analysis and precision putting. **Golf Lab NM** combines a math-heavy physics engine with a premium, "punchy" dashboard to provide real-time feedback on every shot.
+Un jeu de golf 3D sur 18 trous (par 72) et trois modes de practice : swing, chip et putt.
+Tout est en HTML, CSS et JavaScript, sans installation, sans compilation et sans connexion internet.
 
-## 🚀 Key Features
+## Lancer le jeu
 
-### ⚡ Advanced Swing Dashboard
-- **Comprehensive Metrics**: Real-time tracking of Carry, Total Distance, Backspin, Side Spin, and Smash Factor.
-- **Ergonomic Control Board**: Precision sliders for Club Speed, Path Angle, Face Angle, and Attack Angle.
-- **Impact Visualization**: High-fidelity ball impact canvas synced with your strike parameters.
-- **Persistent Trajectories**: Analyze your shot shape with persistent ball flight curves on a 3D-depth canvas.
+Double-cliquez sur `GolfLab.exe`. Il sert le dossier sur `http://localhost:8130` (ou le port libre suivant, jusqu'à 8139) et ouvre votre navigateur. Fermez sa fenêtre pour tout arrêter.
 
-### 🎯 Aim Point Putting
-- **Predictive Physics**: Iterative solver calculates the perfect aim and effort for any green slope.
-- **Calibrated Grid**: Precision-mapped grid (0.5m per square) centered on the ball.
-- **Target Metrics**: Displays "Play As" distance, Aim Point displacement, and the trajectory's Apex.
-- **Dynamic Simulation**: Realistic ball-rolling physics considering X and Y slopes.
+`index.html` ne s'ouvre pas directement par double-clic : les navigateurs refusent les modules JavaScript hors d'un serveur. N'importe quel serveur de fichiers statiques convient aussi.
 
-## 🛠 Technology Stack
-- **Frontend**: Vanilla HTML5, CSS3 (Modern Glassmorphism & Neon Aesthetics).
-- **Logic**: Pure JavaScript (ES6+).
-- **Physics**: Custom-built `PhysicsEngine.js` for aerodynamics (flight) and friction-based rolling (putting).
-- **Rendering**: High-performance 2D Canvas API with depth-scaling for 3D representation.
+Il faut un navigateur récent avec WebGL 2.
 
-## 📥 Getting Started
+## Jouer
 
-1.  Clone the repository or download the source files.
-2.  Open `index.html` in any modern web browser.
-3.  **Swing Mode**: Use the dashboard to set your parameters, choose your club, and hit **SWING**.
-4.  **Putt Mode**: Adjust the target distance and slope values; the system will automatically calculate the ideal line. Hit **PUTT** to see the result.
+| Action | Souris ou doigt | Clavier |
+| --- | --- | --- |
+| Viser | glisser sur le décor, ou toucher le plan du trou | flèches gauche et droite |
+| Changer de club | flèches du panneau | flèches haut et bas |
+| Frapper | tirer la balle vers le bas, relâcher quand l'aiguille est au centre | barre d'espace, trois fois |
+| Annuler | ramener la balle | Échap |
 
-## 📐 Moteur de Swing V11 (Trackman Grade)
+Sur la jauge, le repère jaune indique la force pour atteindre le drapeau, sans vent, et sur terrain plat au putting. Au-delà de 100 %, l'erreur de contact est amplifiée. À moins de 3 m du trou, « Donner le putt » compte un coup. L'eau et le hors limites coûtent un coup de pénalité. La partie est conservée dans le navigateur.
 
-Le cœur de **Golf Lab NM** repose sur une simulation aérodynamique de pointe, calibrée pour offrir une précision pédagogique de niveau Trackman.
+## Organisation
 
-### 1. Physique du D-Plane
-Contrairement aux simulateurs basiques, le moteur calcule le départ de balle via les lois du **D-Plane** :
-- **Spin Loft** : Différence entre le Loft Dynamique et l'Angle d'Attaque (AoA), déterminant le taux de backspin.
-- **Spin Axis** : Calculé à partir de la relation *Face-to-Path*, permettant de modéliser des Draw/Fade réalistes via l'inclinaison de l'axe de rotation.
-- **Launch Direction** : Pondération (~85% Face / 15% Path) pour une direction initiale conforme à la réalité.
+```
+index.html              page unique : accueil, jeu, practice, fenêtres
+GolfLab.exe             lanceur local
+launcher/               source du lanceur et script de compilation
+src/main.js             passage d'un écran à l'autre
+src/physics/            moteur physique, commun au jeu et au practice
+src/practice/           swing, chip, putt, historique, réglages
+src/game/               jeu 3D
+styles/                 app.css (accueil et jeu), practice.css
+tests/                  tests à ouvrir dans le navigateur
+vendor/                 Three.js r164
+documentation/          moteur physique en détail
+```
 
-### 2. Aérodynamique Magnus 3D
-La simulation de vol utilise l'intégration numérique par pas de 0.01s (Runge-Kutta modifiée) :
-- **Force de Magnus** : Calculée par produit vectoriel 3D entre l'axe de spin et le vecteur vitesse relative.
-- **Reynolds Number Approximation** : 
-    - **Cd (Drag)** : Coefficient adaptatif (0.19 - 0.65) simulant la "crise de traînée" à haute vitesse et la pénétration dans le vent.
-    - **Cl (Lift)** : Saturation par fonction hyperbolique (`tanh`) pour modéliser le plafonnement de la portance et éviter l'effet "ballon" sur les fers.
-- **Spin Decay** : Perte de rotation de **4% par seconde** en vol, influençant la portance résiduelle en fin de trajectoire.
+Dans `src/game/` :
 
-### 3. Modélisation Atmosphérique
-- **Densité de l'air dynamique** : Calculée selon l'**altitude** (pression barométrique) et la **température** (loi des gaz parfaits), impactant directement la traînée et la portance.
-- **Vitesse Relative** : Prise en compte asymétrique du vent (le vent de face augmente la traînée au carré, punissant plus que l'aide apportée par le vent arrière).
+- **Règles et physique, sans affichage** : `course.js` (les 18 trous), `holeField.js` (relief et natures de sol), `ballSim.js` (rebond, roulement, trou, eau, arbres), `shot.js` (du geste au coup), `round.js` (score et sauvegarde).
+- **Décor** : `world.js`, `terrain.js`, `water.js`, `vegetation.js`, `sky.js`, `props.js`, `shade.js`, `textures.js`, `noise.js`.
+- **Jeu** : `game.js` (déroulement), `swingInput.js`, `cameraRig.js`, `hud.js`, `minimap.js`, `audio.js`.
 
-### 4. Rebond & Roulement (Ground Physics)
-- **Restitution Énergétique** : Coefficient variant selon l'angle d'atterrissage (amorti sur les trajectoires verticales).
-- **Backspin Brake** : Le spin résiduel est converti en force de freinage ou d'accélération lors du premier contact au sol.
-- **Friction Cinétique** : Ralentissement réaliste basé sur une hauteur d'herbe simulée (Stimp meter équivalent).
+Pour modifier un trou ou en ajouter un, tout se passe dans `src/game/course.js`.
 
----
+## Tests
 
-*Created by NM — Refining the science of the game.*
-坐
+Lancez `GolfLab.exe`, puis ouvrez `http://localhost:8130/tests/index.html`.
+`tests/world.html` permet de survoler librement les trous.
+
+## Recompiler le lanceur
+
+Nécessaire seulement après une modification de `launcher/GolfLab.ps1`. Fermez d'abord le lanceur. Le module PS2EXE doit être installé (`Install-Module ps2exe -Scope CurrentUser`).
+
+```powershell
+powershell -ExecutionPolicy Bypass -File launcher\build.ps1
+```
+
+## Licences
+
+Three.js est distribué sous licence MIT : voir `vendor/three.LICENSE`.
+Le parcours est librement inspiré de L'Albatros (Le Golf National) ; ce n'est pas une reproduction.

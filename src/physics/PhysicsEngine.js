@@ -13,8 +13,7 @@ const CONSTANTS = {
     AIR_DENSITY_SEA_LEVEL: 1.225,
     BALL_MASS: 0.0459,
     BALL_RADIUS: 0.02135,
-    BALL_AREA: Math.PI * Math.pow(0.02135, 2),
-    VISCOSITY: 1.48e-5
+    BALL_AREA: Math.PI * Math.pow(0.02135, 2)
 };
 
 // --- GOLF BAG CONFIGURATION ---
@@ -33,6 +32,8 @@ const GOLF_BAG = {
     'Put': { loft: 3.5, mass: 330, length: 34.00, smashFactor: 1.00, attackAngle: 0.0, efficiency: 1.00, standardSpeedMph: 5 }
 };
 
+for (const key of Object.keys(GOLF_BAG)) GOLF_BAG[key].name = key;
+
 const Vec3 = {
     new: (x, y, z) => ({ x, y, z }),
     add: (v1, v2) => ({ x: v1.x + v2.x, y: v1.y + v2.y, z: v1.z + v2.z }),
@@ -43,7 +44,6 @@ const Vec3 = {
         const m = Math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
         return m === 0 ? { x: 0, y: 0, z: 0 } : { x: v.x / m, y: v.y / m, z: v.z / m };
     },
-    dot: (v1, v2) => v1.x * v2.x + v1.y * v2.y + v1.z * v2.z,
     cross: (v1, v2) => ({
         x: v1.y * v2.z - v1.z * v2.y,
         y: v1.z * v2.x - v1.x * v2.z,
@@ -90,115 +90,6 @@ class PhysicsEngine {
             smashFactor: club.smashFactor,
             attackAngle: attackAngle
         };
-    }
-
-    /**
-     * Calcule le niveau de risque et d'altération selon la force demandée.
-     * Règle : 0% d'altération de 0% à 90% de force.
-     * Entre 90% et 100% (les 10% finaux), l'altération maximale monte progressivement de 0% à +/-5% en aléatoire.
-     */
-    static calculateRiskFactor(club, speedMph, lie = 'fairway') {
-        const refSpeed = club.standardSpeedMph || 85;
-        // On considère 110% de la vitesse de référence comme le plafond 100% de force
-        const maxSpeed = refSpeed * 1.10;
-        const powerRatio = Math.min(1.15, speedMph / maxSpeed);
-
-        let maxVariationPercent = 0.0;
-        if (powerRatio > 0.90) {
-            // Progression de 0 à 1 entre 90% et 100%
-            const t = Math.min(1.0, (powerRatio - 0.90) / 0.10);
-            maxVariationPercent = 0.05 * t; // jusqu'à +/- 5% à 100%
-        }
-
-        let riskLevel = 'sweet_spot';
-        if (powerRatio > 0.98) riskLevel = 'extreme';
-        else if (powerRatio > 0.90) riskLevel = 'danger';
-
-        let lieMultiplier = 1.0;
-        if (lie === 'rough') lieMultiplier = 1.25;
-        else if (lie === 'sand') lieMultiplier = 1.5;
-        else if (lie === 'tee') lieMultiplier = 0.9;
-
-        return {
-            powerRatio,
-            refSpeed,
-            maxSpeed,
-            maxVariationPercent, // e.g. 0.0 à 0.05 (0% à 5%)
-            riskLevel,
-            lieMultiplier
-        };
-    }
-
-    /**
-     * Calcule les paramètres de départ avec incertitude stochastique (Mode Jeu)
-     * Règle utilisateur : 0% d'altération jusqu'à 90% de force, puis aléatoire de 0% à +/-5% à 100%.
-     */
-    static calculateGameLaunchParams(input, club, options = {}) {
-        const lie = options.lie || 'fairway';
-        const manualAttack = options.manualAttackAngle !== undefined ? options.manualAttackAngle : null;
-        const risk = this.calculateRiskFactor(club, input.clubSpeedMph, lie);
-
-        // Tirage aléatoire uniforme entre -1 et +1
-        const rnd = () => (Math.random() * 2.0) - 1.0;
-
-        // Facteur d'altération aléatoire [ -maxVariationPercent, +maxVariationPercent ]
-        const maxVar = risk.maxVariationPercent * risk.lieMultiplier;
-        const smashVariation = rnd() * maxVar; // ex: +/- 5% à 100%
-        const faceVariationDeg = rnd() * (maxVar * 50); // à 5% -> +/- 2.5°
-        const pathVariationDeg = rnd() * (maxVar * 40); // à 5% -> +/- 2.0°
-        const spinVariation = rnd() * maxVar;
-
-        // Smash effectif altéré en aléatoire
-        let effectiveSmash = club.smashFactor * (1.0 + smashVariation);
-        effectiveSmash = Math.max(0.65, Math.min(1.52, effectiveSmash));
-
-        // Pénalités spécifiques au Lie
-        let efficiencyModifier = input.efficiency || 1.0;
-        let spinMultiplier = 1.0 + spinVariation;
-
-        if (lie === 'rough') {
-            efficiencyModifier *= (0.88 - Math.random() * 0.07);
-            spinMultiplier *= (0.75 + Math.random() * 0.15);
-        } else if (lie === 'sand') {
-            efficiencyModifier *= (0.72 - Math.random() * 0.12);
-            spinMultiplier *= (1.15 + Math.random() * 0.15);
-        }
-
-        const effectiveFace = input.clubFaceAngle + faceVariationDeg;
-        const effectivePath = input.pathDeviationDeg + pathVariationDeg;
-        const nominalAttack = manualAttack !== null ? manualAttack : club.attackAngle;
-        const effectiveAttack = nominalAttack + (rnd() * maxVar * 20);
-
-        const effectiveInput = {
-            clubSpeedMph: input.clubSpeedMph,
-            powerFactor: input.powerFactor || 1.0,
-            efficiency: efficiencyModifier,
-            pathDeviationDeg: effectivePath,
-            clubFaceAngle: effectiveFace
-        };
-
-        const effectiveClub = {
-            ...club,
-            smashFactor: effectiveSmash
-        };
-
-        const baseLaunch = this.calculateLaunchParams(effectiveInput, effectiveClub, effectiveAttack);
-        baseLaunch.totalSpinRpm *= spinMultiplier;
-        baseLaunch.backSpinRpm *= spinMultiplier;
-
-        // Données d'incertitude transmises à l'UI pour affichage
-        baseLaunch.gameContext = {
-            lie,
-            powerRatio: risk.powerRatio,
-            maxVariationPercent: risk.maxVariationPercent,
-            variationPercentApplied: smashVariation * 100,
-            riskLevel: risk.riskLevel,
-            faceDeviationDeg: faceVariationDeg,
-            pathDeviationDeg: pathVariationDeg,
-            effectiveSmash: effectiveSmash
-        };
-
-        return baseLaunch;
     }
 
     static calculateAirDensity(alt, temp) {
@@ -249,101 +140,96 @@ class PhysicsEngine {
         return { cd, cl };
     }
 
-    static simulateTrajectory(launchParams, environment = {}) {
+    /**
+     * Ouvre un vol balistique intégré pas à pas.
+     * Repère moteur : x = vers la cible, y = latéral droit, z = hauteur.
+     *
+     * `simulateTrajectory` le déroule sur terrain plat (practice) ; le parcours 3D
+     * avance le même intégrateur au-dessus du vrai relief. Une seule physique partout.
+     */
+    static createFlight(launchParams, environment = {}) {
         const env = {
             altitude: environment.altitude || 0,
             temp: environment.temp || 20,
-            windSpeed: environment.windSpeed || 0,
-            windDirDeg: environment.windDir || 0
+            windSpeed: environment.windSpeed || 0, // km/h
+            windDirDeg: environment.windDir || 0 // 0 = vent dans le dos, 90 = pousse à droite
         };
-
-        const dt = 0.01;
-        let t = 0;
 
         const launchRad = launchParams.launchAngleDeg * (Math.PI / 180);
         const dirRad = launchParams.launchDirectionDeg * (Math.PI / 180);
-
-        let pos = Vec3.new(0, 0, 0);
-        let vel = Vec3.new(
-            launchParams.ballSpeedMps * Math.cos(launchRad) * Math.cos(dirRad),
-            launchParams.ballSpeedMps * Math.cos(launchRad) * Math.sin(dirRad),
-            launchParams.ballSpeedMps * Math.sin(launchRad)
-        );
-
         const axisTiltRad = launchParams.spinAxisTiltDeg * (Math.PI / 180);
-        let spinRate = launchParams.totalSpinRpm * 0.10472;
 
         const windSpeedMps = env.windSpeed * 0.27778;
         const windRad = env.windDirDeg * (Math.PI / 180);
-
-        // Facteur de direction (1 = Standard)
-        const WIND_DIRECTION_FACTOR = 1;
-
-        const windVel = Vec3.new(
-            windSpeedMps * Math.cos(windRad) * WIND_DIRECTION_FACTOR,
-            windSpeedMps * Math.sin(windRad) * WIND_DIRECTION_FACTOR,
-            0
-        );
+        const windVel = Vec3.new(windSpeedMps * Math.cos(windRad), windSpeedMps * Math.sin(windRad), 0);
 
         const rho = this.calculateAirDensity(env.altitude, env.temp);
         const area = CONSTANTS.BALL_AREA;
         const mass = CONSTANTS.BALL_MASS;
 
-        let trajectory = [];
+        const flight = {
+            pos: Vec3.new(0, 0, 0),
+            vel: Vec3.new(
+                launchParams.ballSpeedMps * Math.cos(launchRad) * Math.cos(dirRad),
+                launchParams.ballSpeedMps * Math.cos(launchRad) * Math.sin(dirRad),
+                launchParams.ballSpeedMps * Math.sin(launchRad)
+            ),
+            spinRate: launchParams.totalSpinRpm * 0.10472, // rad/s
+
+            step: (dt) => {
+                const vRel = Vec3.sub(flight.vel, windVel);
+                const speed = Vec3.mag(vRel);
+                const { cd, cl } = this.calculateCoefficients(speed, flight.spinRate / 0.10472);
+
+                // --- Forces : gravité, traînée, Magnus ---
+                const Fg = Vec3.new(0, 0, -mass * CONSTANTS.GRAVITY);
+                const dragMag = 0.5 * rho * area * cd * speed * speed;
+                const vRelNorm = Vec3.normalize(vRel);
+                const Fd = Vec3.mult(vRelNorm, -dragMag);
+
+                const flightDir = Math.atan2(flight.vel.y, flight.vel.x);
+                const spinAxis = Vec3.new(
+                    Math.sin(flightDir) * Math.cos(axisTiltRad),
+                    -Math.cos(flightDir) * Math.cos(axisTiltRad),
+                    Math.sin(axisTiltRad)
+                );
+                const magnusDir = Vec3.normalize(Vec3.cross(spinAxis, vRelNorm));
+                const liftMag = 0.5 * rho * area * cl * speed * speed;
+                const Fm = Vec3.mult(magnusDir, liftMag);
+
+                const acc = Vec3.mult(Vec3.add(Vec3.add(Fg, Fd), Fm), 1 / mass);
+                flight.vel = Vec3.add(flight.vel, Vec3.mult(acc, dt));
+                flight.pos = Vec3.add(flight.pos, Vec3.mult(flight.vel, dt));
+
+                // Perte d'environ 4 % de spin par seconde (V11)
+                flight.spinRate *= (1.0 - 0.04 * dt);
+            }
+        };
+        return flight;
+    }
+
+    static simulateTrajectory(launchParams, environment = {}) {
+        const dt = 0.01;
+        let t = 0;
+        const flight = this.createFlight(launchParams, environment);
+
+        const trajectory = [];
         let maxHeight = 0;
         let isFlying = true;
 
         while (isFlying && t < 20) {
-            const vRel = Vec3.sub(vel, windVel);
-            const speed = Vec3.mag(vRel);
-            const currentRpm = spinRate / 0.10472;
+            flight.step(dt);
+            const p = flight.pos;
+            if (p.z > maxHeight) maxHeight = p.z;
+            trajectory.push({ x: p.x, y: p.y, z: p.z, t, speed: Vec3.mag(flight.vel) });
 
-            // Calcul dynamique des coefs
-            let { cd, cl } = this.calculateCoefficients(speed, currentRpm);
-
-            const groundSpeed = Vec3.mag(vel);
-
-            // --- Forces ---
-            const Fg = Vec3.new(0, 0, -mass * CONSTANTS.GRAVITY);
-            const dragMag = 0.5 * rho * area * cd * speed * speed;
-            const vRelNorm = Vec3.normalize(vRel);
-            const Fd = Vec3.mult(vRelNorm, -dragMag);
-
-            const flightDir = Math.atan2(vel.y, vel.x);
-            const spinAxis = Vec3.new(
-                Math.sin(flightDir) * Math.cos(axisTiltRad),
-                -Math.cos(flightDir) * Math.cos(axisTiltRad),
-                Math.sin(axisTiltRad)
-            );
-
-            let magnusDir = Vec3.cross(spinAxis, vRelNorm);
-            magnusDir = Vec3.normalize(magnusDir);
-
-            const liftMag = 0.5 * rho * area * cl * speed * speed;
-            const Fm = Vec3.mult(magnusDir, liftMag);
-
-            const Ftot = Vec3.add(Vec3.add(Fg, Fd), Fm);
-            const acc = Vec3.mult(Ftot, 1 / mass);
-
-            vel = Vec3.add(vel, Vec3.mult(acc, dt));
-            pos = Vec3.add(pos, Vec3.mult(vel, dt));
-
-            // --- SPIN DECAY V11 (Realism) ---
-            // Perte de ~4% de spin par seconde (0.04).
-            // Cela empêche la balle de rester "vivante" trop longtemps en l'air.
-            spinRate *= (1.0 - 0.04 * dt);
-
-            if (pos.z > maxHeight) maxHeight = pos.z;
-            // Store instantaneous speed magnitude for visualization (m/s)
-            const instSpeed = Vec3.mag(vel);
-            trajectory.push({ x: pos.x, y: pos.y, z: pos.z, t, speed: instSpeed });
-
-            if (pos.z <= 0) {
-                pos.z = 0;
+            if (p.z <= 0) {
+                p.z = 0;
                 isFlying = false;
             }
             t += dt;
         }
+        const { pos, vel, spinRate } = flight;
 
         // --- ROLLING & BOUNCE PHYSICS ---
         const carryDistance = Math.sqrt(pos.x ** 2 + pos.y ** 2);
@@ -601,10 +487,5 @@ class PhysicsEngine {
     }
 }
 
-if (typeof module !== 'undefined' && module.exports) {
-    module.exports = PhysicsEngine;
-} else {
-    if (typeof window !== "undefined") window.PhysicsEngine = PhysicsEngine;
-}
-export default PhysicsEngine;
 export { PhysicsEngine, GOLF_BAG, CONSTANTS };
+export default PhysicsEngine;

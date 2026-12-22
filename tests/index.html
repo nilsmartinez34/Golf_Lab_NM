@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Golf Lab NM : tests</title>
+    <style>
+        body { font: 16px/1.5 system-ui, sans-serif; margin: 2rem; max-width: 70rem; }
+        .ko { color: #a3200d; }
+        summary { cursor: pointer; }
+    </style>
+</head>
+
+<body>
+    <h1>Tests</h1>
+    <p id="total">En cours</p>
+    <ul id="failures" class="ko"></ul>
+    <details><summary>Tous les tests</summary><ol id="all"></ol></details>
+    <script type="module">
+        import { results } from './runner.js';
+        const start = performance.now();
+        const line = (text) => Object.assign(document.createElement('li'), { textContent: text });
+        for (const file of ['physics', 'chipping', 'reference', 'game']) {
+            try {
+                await import(`./${file}.test.js`);
+            } catch (error) {
+                results.push({ id: `${file}.test.js`, ok: false, message: error.message });
+            }
+        }
+        const failed = results.filter((r) => !r.ok);
+        document.getElementById('total').textContent = `${results.length - failed.length} réussis, ${failed.length} en échec, ${Math.round(performance.now() - start)} ms`;
+        document.getElementById('failures').append(...failed.map((r) => line(`${r.id} : ${r.message}`)));
+        document.getElementById('all').append(...results.map((r) => line(`${r.ok ? 'OK' : 'ÉCHEC'}  ${r.id}`)));
+    </script>
+</body>
+
+</html>

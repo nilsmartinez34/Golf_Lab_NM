@@ -1,0 +1,478 @@
+/**
+ * Déroulement d'une partie : relie la scène, la balle, le geste, les règles et l'affichage.
+ */
+import * as THREE from 'three';
+import { World } from './world.js';
+import { CameraRig } from './cameraRig.js';
+import { BallSim, STEP } from './ballSim.js';
+import { SwingInput } from './swingInput.js';
+import { Minimap } from './minimap.js';
+import { Round } from './round.js';
+import { Hud } from './hud.js';
+import { Sound } from './audio.js';
+import { CLUBS, clubRange, needleToError, powerToPin, previewShot, puttScale, strike, suggest } from './shot.js';
+
+const GIMME = 3; // mètres
+const $ = (id) => document.getElementById(id);
+/** Laisse l'écran se redessiner ; le délai couvre un onglet masqué. */
+const nextPaint = () => new Promise((done) => {
+    requestAnimationFrame(() => setTimeout(done, 0));
+    setTimeout(done, 250);
+});
+
+export class Game {
+    constructor(canvas) {
+        this.world = new World(canvas);
+        this.rig = new CameraRig(this.world.camera);
+        this.round = new Round();
+        this.hud = new Hud();
+        this.sound = new Sound();
+        this.minimap = new Minimap($('minimap'));
+        this.phase = 'attract'; // attract | intro | ready | moving | done
+        this.shot = { type: 'full', club: CLUBS[0], aim: 0, power: 1, scale: 10, surface: 'tee' };
+        this.input = new SwingInput(canvas, {
+            canStart: () => this.phase === 'ready' && this.rig.mode === 'address',
+            ballOnScreen: () => this.#ballOnScreen(),
+            onAim: (delta) => this.#turn(delta),
+            onCharge: (input) => this.#charge(input),
+            onStrike: (stroke) => this.#strike(stroke),
+            onCancel: () => this.#cancelStroke(),
+            onTap: () => this.#tap()
+        });
+        this.#bindButtons();
+        window.addEventListener('resize', () => this.world.resize());
+        this.frame = this.frame.bind(this);
+    }
+
+    // --- Cycle de vie ---
+
+    /** Décor vivant derrière l'accueil. */
+    async attract() {
+        this.intent = 'attract';
+        await this.#ensureHole();
+        if (this.intent !== 'attract') return; // parti jouer entre-temps
+        this.phase = 'attract';
+        this.rig.orbit();
+        this.#setAimAids(false);
+        this.start();
+    }
+
+    async play() {
+        this.intent = 'play';
+        await this.#ensureHole();
+        if (this.intent !== 'play') return;
+        this.#teeOff();
+        this.start();
+    }
+
+    start() {
+        if (this.running) return;
+        this.running = true;
+        this.last = performance.now();
+        this.world.resize();
+        requestAnimationFrame(this.frame);
+    }
+
+    stop() {
+        this.running = false;
+        this.input.cancel();
+    }
+
+    newRound() {
+        this.round.reset();
+        this.round.save();
+    }
+
+    /** Une seule préparation à la fois, même si l'on clique pendant celle de l'accueil. */
+    async #ensureHole() {
+        while (this.loaded !== this.round.index) {
+            this.loading ??= this.#loadHole().finally(() => { this.loading = null; });
+            await this.loading;
+        }
+    }
+
+    async #loadHole() {
+        const { hole, index } = this.round;
+        if (this.intent === 'play') this.hud.loading(`Trou ${hole.n}, ${hole.name}`);
+        await nextPaint();
+        const wind = { speed: Math.round(3 + Math.random() ** 1.6 * 25), heading: Math.random() * Math.PI * 2 };
+        this.field = this.world.loadHole(hole, wind);
+        this.wind = wind;
+        this.sim = new BallSim(this.field, this.world.trees);
+        this.sim.place(0, 0);
+        this.rig.setField(this.field);
+        this.minimap.setField(this.field, this.world.trees);
+        this.loaded = index;
+        this.world.vegetation.setFocus(0, 0);
+        this.hud.loading(null);
+    }
+
+    #teeOff() {
+        this.round.strokes = 0;
+        this.sim.place(0, 0);
+        this.world.trail.clear();
+        this.hud.setHole(this.round.hole);
+        this.minimap.draw(this.sim.pos, null);
+        this.#prepare(true);
+        this.phase = 'intro';
+        this.#setAimAids(false);
+        this.hud.setPlaying(false, false);
+        this.rig.startFlyover();
+        this.hud.say(this.round.hole.advice, 6);
+    }
+
+    async #goTo(index) {
+        this.phase = 'intro';
+        this.round.goTo(index);
+        await this.play();
+    }
+
+    // --- Préparation d'un coup ---
+
+    #prepare(snap = false) {
+        const { pos } = this.sim;
+        const surface = this.field.surfaceAt(pos.x, pos.z);
+        Object.assign(this.shot, suggest(this.field, pos, surface), { surface });
+        this.shot.scale = puttScale(this.#pinDistance());
+        this.shot.aim = this.#defaultAim();
+        this.world.vegetation.setFocus(pos.x, pos.z);
+        this.hud.setSituation({ distance: this.#pinDistance(), climb: this.field.pin.y - pos.y, surface });
+        this.hud.setScore(this.round);
+        this.hud.setWind(this.wind, this.shot.aim);
+        this.#shotChanged();
+        if (snap) return;
+        this.phase = 'ready';
+        this.rig.toAddress();
+        this.#setAimAids(true);
+        this.hud.setPlaying(true, this.#canGimme());
+    }
+
+    #pinDistance() {
+        const { pin } = this.field, { pos } = this.sim;
+        return Math.hypot(pin.x - pos.x, pin.z - pos.z);
+    }
+
+    #canGimme() { return this.#pinDistance() <= GIMME && this.shot.surface !== 'bunker'; }
+
+    /** Vers le drapeau s'il est à portée, sinon vers le milieu du fairway à la bonne distance. */
+    #defaultAim() {
+        const { pos } = this.sim, { pin, line } = this.field;
+        const distance = this.#pinDistance();
+        const reach = this.shot.type === 'full' ? clubRange(this.shot.club, 'full').carry : Infinity;
+        let target = pin;
+        if (reach < distance * 0.9) {
+            for (let z = pos.z; z > pin.z; z -= 2) {
+                target = { x: line.x(z), z };
+                if (Math.hypot(target.x - pos.x, z - pos.z) >= reach) break;
+            }
+        }
+        return Math.atan2(target.x - pos.x, -(target.z - pos.z));
+    }
+
+    get putting() { return this.shot.type === 'putt'; }
+
+    #turn(delta) {
+        this.shot.aim += delta * (this.putting ? 0.5 : 1);
+        this.dirty = true;
+    }
+
+    #changeClub(step) {
+        if (this.phase !== 'ready' || this.input.active || this.putting) return;
+        const i = CLUBS.indexOf(this.shot.club) + step;
+        if (!CLUBS[i]) return;
+        this.shot.club = CLUBS[i];
+        this.#shotChanged();
+    }
+
+    #changeType(type) {
+        if (this.phase !== 'ready' || this.input.active) return;
+        const { surface } = this.shot;
+        if (type === 'putt' && !['green', 'fringe', 'semi', 'fairway'].includes(surface)) {
+            this.hud.say('Le putter ne passe pas dans cette herbe. Choisissez Chip ou Plein coup.');
+            return;
+        }
+        this.shot.type = type;
+        if (type !== 'putt' && !this.shot.club) this.shot.club = CLUBS.at(-2);
+        this.#shotChanged();
+    }
+
+    #shotChanged() {
+        this.hud.setShot(this.shot);
+
+        this.mark = powerToPin(this.field, this.sim.pos, this.shot);
+        this.shot.power = this.mark ?? 1; // la prévision montre le repère jaune
+        this.dirty = true;
+    }
+
+    /** Recalcule la trajectoire prévue ; au plus une fois par image. */
+    #refreshPreview() {
+        this.dirty = false;
+        const { field, sim, shot, world } = this;
+        this.hud.setWind(this.wind, shot.aim);
+        if (this.putting) {
+            const reach = shot.power * shot.scale;
+            const points = [];
+            for (let i = 0; i <= 60; i++) {
+                const d = reach * i / 60;
+                const x = sim.pos.x + Math.sin(shot.aim) * d, z = sim.pos.z - Math.cos(shot.aim) * d;
+                points.push({ x, y: field.heightAt(x, z) + 0.025, z });
+            }
+            world.preview.setPoints(points);
+            world.ring.mesh.visible = false;
+            this.landing = points.at(-1);
+        } else {
+            const { points, landing } = previewShot(field, sim.pos, shot);
+            world.preview.setPoints(points);
+            world.ring.place(field, landing.x, landing.z, world.camera);
+            this.landing = landing;
+        }
+        this.minimap.draw(sim.pos, this.landing);
+    }
+
+    #setAimAids(on) {
+        this.aids = on;
+        const { preview, ring, slopes } = this.world;
+        preview.mesh.visible = on;
+        if (!on) ring.mesh.visible = false;
+        slopes.mesh.visible = on && this.#pinDistance() < 40;
+        if (on) this.dirty = true;
+    }
+
+    // --- Frappe ---
+
+    #charge(input) {
+        this.hud.showGauge(input, this.shot, this.mark);
+        this.hud.setHitLabel(input.phase);
+        if (input.phase === 'accuracy') return;
+        this.shot.power = Math.max(0.03, input.power);
+        this.shot.shape = this.putting ? 0 : input.shape;
+        this.dirty = true;
+    }
+
+    #cancelStroke() {
+        this.hud.hideGauge();
+        this.hud.setHitLabel('idle');
+        Object.assign(this.shot, { power: this.mark ?? 1, shape: 0 });
+        this.dirty = true;
+    }
+
+    #strike({ power, needle, shape }) {
+        const { shot, sim } = this;
+        this.hud.hideGauge();
+        this.hud.setHitLabel('idle');
+        Object.assign(shot, { power, shape: this.putting ? 0 : shape, error: needleToError(needle) });
+        this.from = { x: sim.pos.x, z: sim.pos.z };
+        this.round.addStroke();
+        this.world.trail.clear();
+        strike(sim, shot, this.wind);
+        this.sound.strike(shot.type, power);
+        Object.assign(shot, { shape: 0, error: 0 });
+        this.phase = 'moving';
+        this.speed = 1;
+        this.accumulator = 0;
+        this.#setAimAids(false);
+        this.hud.setPlaying(false, false);
+        if (needle && Math.abs(needleToError(needle)) < 0.001) this.hud.say('Contact parfait', 1.4);
+        if (!this.putting) this.rig.follow(shot.aim);
+    }
+
+    #advance(dt) {
+        const { sim, world } = this;
+        this.accumulator = Math.min(0.5, this.accumulator + dt * this.speed);
+        while (this.accumulator >= STEP && sim.moving) {
+            sim.step();
+            this.accumulator -= STEP;
+            if (sim.state === 'flight' && (this.tick = (this.tick || 0) + 1) % 2 === 0) world.trail.push(sim.pos.x, sim.pos.y + 0.02, sim.pos.z);
+        }
+        for (const event of sim.events) {
+            this.sound.event(event);
+            if (event.type === 'pin') this.hud.say('Sur le mât');
+            if (event.type === 'lip') this.hud.say('Elle fait le tour du trou');
+            if (event.type === 'trunk') this.hud.say('Dans un arbre');
+        }
+        sim.events.length = 0;
+        if (!sim.moving) this.#ballStopped();
+    }
+
+    #ballStopped() {
+        const { sim, round } = this;
+        const s = sim.summary();
+        this.phase = 'done';
+        if (s.state === 'holed') return this.#holeDone(1.2);
+        let text;
+        if (s.state === 'water') {
+            round.addPenalty();
+            text = 'Dans l\'eau : un coup de pénalité, vous rejouez de la berge';
+            this.next = () => {
+                const drop = sim.dropPoint();
+                sim.place(drop.x, drop.z);
+            };
+        } else if (s.state === 'out') {
+            round.addPenalty();
+            text = 'Hors limites : un coup de pénalité, vous rejouez du même endroit';
+            this.next = () => sim.place(this.from.x, this.from.z);
+        } else {
+            const where = { green: 'sur le green', fairway: 'sur le fairway', bunker: 'dans un bunker', fringe: 'en bord de green', semi: 'dans le semi-rough', rough: 'dans le rough', deep: 'dans le rough épais', tee: 'au départ' }[s.surface];
+            text = this.putting ? `Reste ${this.#pinDistance().toFixed(1).replace('.', ',')} m` : `${Math.round(s.total)} m, ${where}`;
+            this.next = null;
+        }
+        this.hud.say(text, s.state === 'rest' ? 2.4 : 4);
+        this.wait = s.state === 'rest' ? (this.putting ? 0.9 : 1.5) : 2.4;
+    }
+
+    #holeDone(delay) {
+        const { round } = this;
+        const name = round.completeHole();
+        this.sound.applause(round.strokes <= round.hole.par ? 1 : 0.45);
+        this.phase = 'done';
+        this.wait = Infinity;
+        this.#setAimAids(false);
+        this.hud.setPlaying(false, false);
+        setTimeout(() => {
+            if (!this.running || document.body.dataset.screen !== 'game') return;
+            this.hud.showHoleResult(round, name, () => {
+                const next = round.nextIndex();
+                if (next === null) this.hud.showCard(round, (i) => this.#goTo(i));
+                else this.#goTo(next);
+            });
+        }, delay * 1000);
+    }
+
+    #gimme() {
+        if (this.phase !== 'ready' || !this.#canGimme() || this.input.active) return;
+        this.round.addStroke();
+        this.hud.say('Putt donné', 1.2);
+        this.#holeDone(0.6);
+    }
+
+    #tap() {
+        if (this.phase === 'intro') this.#endIntro();
+        else if (this.phase === 'moving') this.speed = this.speed === 1 ? 4 : 1;
+        else if (this.phase === 'done' && this.wait < 10) this.wait = 0;
+        else if (this.rig.mode === 'overview') this.#toggleView();
+    }
+
+    #endIntro() {
+        this.phase = 'ready';
+        this.rig.toAddress();
+        this.#setAimAids(true);
+        this.hud.setPlaying(true, this.#canGimme());
+    }
+
+    #toggleView() {
+        if (this.phase !== 'ready' || this.input.active) return;
+        const over = this.rig.mode !== 'overview';
+        if (over) this.rig.toOverview();
+        else this.rig.toAddress();
+        $('btn-view').setAttribute('aria-pressed', String(over));
+    }
+
+    // --- Commandes ---
+
+    #ballOnScreen() {
+        const { pos } = this.sim;
+        const p = new THREE.Vector3(pos.x, pos.y, pos.z).project(this.world.camera);
+        const { clientWidth: w, clientHeight: h } = this.world.canvas;
+        return { x: (p.x + 1) / 2 * w, y: (1 - p.y) / 2 * h };
+    }
+
+    #hit() {
+        if (this.phase === 'intro') return this.#endIntro();
+        if (this.rig.mode === 'overview') this.#toggleView();
+        this.input.press();
+    }
+
+    #bindButtons() {
+        document.querySelectorAll('[data-shot]').forEach((b) => { b.onclick = () => this.#changeType(b.dataset.shot); });
+        $('club-prev').onclick = () => this.#changeClub(-1);
+        $('club-next').onclick = () => this.#changeClub(1);
+        $('btn-hit').onclick = () => this.#hit();
+        $('btn-gimme').onclick = () => this.#gimme();
+        $('btn-view').onclick = () => this.#toggleView();
+        $('btn-help').onclick = () => this.hud.showHelp();
+        $('btn-card').onclick = () => { if (!this.input.active) this.hud.showCard(this.round, (i) => this.#goTo(i)); };
+        const sound = $('btn-sound');
+        const showSound = () => {
+            sound.setAttribute('aria-pressed', String(this.sound.enabled));
+            sound.textContent = this.sound.enabled ? 'Son activé' : 'Son coupé';
+        };
+        sound.onclick = () => {
+            this.sound.toggle();
+            showSound();
+        };
+        showSound();
+        $('minimap').onclick = (e) => {
+            if (this.phase !== 'ready' || this.input.active) return;
+            const box = e.currentTarget.getBoundingClientRect();
+            const p = this.minimap.toWorld((e.clientX - box.left) * e.currentTarget.width / box.width, (e.clientY - box.top) * e.currentTarget.height / box.height);
+            this.shot.aim = Math.atan2(p.x - this.sim.pos.x, -(p.z - this.sim.pos.z));
+            this.dirty = true;
+        };
+
+        this.keys = new Set();
+        window.addEventListener('keydown', (e) => this.#key(e));
+        window.addEventListener('keyup', (e) => {
+            this.keys.delete(e.key);
+            if (e.key === ' ' && this.#ownsSpace()) e.preventDefault();
+        });
+        window.addEventListener('blur', () => this.keys.clear());
+    }
+
+    /** Espace frappe, sauf si un autre bouton a le focus clavier. */
+    #ownsSpace() {
+        if (document.body.dataset.screen !== 'game' || document.querySelector('dialog[open]')) return false;
+        const focus = document.activeElement;
+        return !focus || focus === document.body || focus.id === 'btn-hit' || focus.tagName === 'CANVAS';
+    }
+
+    #key(e) {
+        if (document.body.dataset.screen !== 'game' || document.querySelector('dialog[open]')) return;
+        if (e.key === ' ') {
+            if (!this.#ownsSpace()) return;
+            e.preventDefault();
+            if (e.repeat) return;
+            if (this.phase === 'ready') this.#hit();
+            else this.#tap();
+        } else if (e.key === 'Escape') this.input.cancel();
+        else if (e.key === 'ArrowUp') this.#changeClub(-1);
+        else if (e.key === 'ArrowDown') this.#changeClub(1);
+        else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') this.keys.add(e.key);
+        else if (e.key === 'v') this.#toggleView();
+        else return;
+        e.preventDefault();
+    }
+
+    // --- Boucle ---
+
+    frame(now) {
+        if (!this.running) return;
+        requestAnimationFrame(this.frame);
+        const dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000));
+        this.last = now;
+        this.update(dt);
+    }
+
+    update(dt) {
+        const { world, sim, rig } = this;
+        if (this.phase === 'ready' && !this.input.active) {
+            const turn = (this.keys.has('ArrowRight') ? 1 : 0) - (this.keys.has('ArrowLeft') ? 1 : 0);
+            if (turn) this.#turn(turn * dt * 0.35);
+        }
+        this.input.update(dt);
+        if (this.phase === 'moving') this.#advance(dt);
+        else if (this.phase === 'intro' && !rig.flying) this.#endIntro();
+        else if (this.phase === 'done') {
+            this.wait -= dt;
+            if (this.wait <= 0) {
+                this.next?.();
+                this.next = null;
+                this.#prepare();
+            }
+        }
+        if (this.aids && this.dirty) this.#refreshPreview();
+        rig.update(dt, { sim, aim: this.shot.aim, putting: this.putting });
+        world.ball.update(sim, this.field, world.camera, dt * (this.speed || 1));
+        world.flag.setPulled(this.phase !== 'attract' && this.putting && this.#pinDistance() < 2.5);
+        world.render(dt);
+    }
+}

@@ -1,8 +1,9 @@
-const PhysicsEngine = require('../js/physics_ultimate.js');
+import { PhysicsEngine, GOLF_BAG } from '../src/physics/PhysicsEngine.js';
+import { describe, test, expect } from './runner.js';
 
 describe('Physics Engine Ultimate Test Suite', () => {
 
-    const clubs = Object.keys(PhysicsEngine.GOLF_BAG);
+    const clubs = Object.keys(GOLF_BAG);
 
     // --- CONFIGURATIONS ---
     const standardWeather = { name: 'SeaLevelNoWind', altitude: 0, temp: 20, windSpeed: 0, windDir: 0 };
@@ -45,7 +46,7 @@ describe('Physics Engine Ultimate Test Suite', () => {
             describe(`Club: ${clubKey} (${speedMap[clubKey]} mph)`, () => {
                 trajectories.forEach(shot => {
                     test(`Shot: ${shot.name}`, () => {
-                        const club = PhysicsEngine.GOLF_BAG[clubKey];
+                        const club = GOLF_BAG[clubKey];
                         const input = {
                             clubSpeedMph: speedMap[clubKey],
                             powerFactor: 1,
@@ -81,7 +82,7 @@ describe('Physics Engine Ultimate Test Suite', () => {
     // --- SUITE 2 : PHYSIQUE ATMOSPHÉRIQUE (Driver Uniquement) ---
     describe('2. Weather Physics Check (Driver - Straight Shot)', () => {
         const clubKey = 'Dr';
-        const club = PhysicsEngine.GOLF_BAG[clubKey];
+        const club = GOLF_BAG[clubKey];
         const input = {
             clubSpeedMph: 105,
             powerFactor: 1,

@@ -1,0 +1,116 @@
+/**
+ * Ciel et soleil. Le ciel (dégradé, nuages, halo) est calculé une seule fois par trou dans
+ * une image panoramique, puis réutilisé pour le fond et les reflets.
+ */
+import * as THREE from 'three';
+import { makeRng } from './noise.js';
+
+/** Ambiances : hauteur du soleil (degrés), couverture nuageuse, teintes. */
+const MOODS = [
+    { sun: 46, clouds: 0.42, light: '#fff2dc', power: 3.3, zenith: '#1f5fb4', horizon: '#c3dcf0' },
+    { sun: 34, clouds: 0.5, light: '#ffe6c0', power: 3.2, zenith: '#2763b0', horizon: '#cfdfee' },
+    { sun: 22, clouds: 0.46, light: '#ffcf96', power: 3.1, zenith: '#2f62a6', horizon: '#f0d9bd' },
+    { sun: 55, clouds: 0.62, light: '#fff6ea', power: 2.9, zenith: '#3a70b2', horizon: '#d3e0ea' }
+];
+
+const VERTEX = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+
+const FRAGMENT = /* glsl */`
+varying vec2 vUv;
+uniform vec3 uSun, uZenith, uHorizon, uLight;
+uniform float uClouds, uSeed;
+float hash(vec2 p){
+    vec3 q = fract(vec3(mod(p, 289.0).xyx) * 0.1031); q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+float noise(vec2 p){
+    vec2 i = floor(p), f = fract(p); f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    return mix(mix(hash(i), hash(i + vec2(1,0)), f.x), mix(hash(i + vec2(0,1)), hash(i + vec2(1,1)), f.x), f.y);
+}
+float fbm(vec2 p){
+    float s = 0.0, a = 0.5;
+    for (int i = 0; i < 7; i++) { s += a * noise(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 3.1; a *= 0.52; }
+    return s;
+}
+void main(){
+    float phi = (vUv.x - 0.5) * 6.2831853, theta = (vUv.y - 0.5) * 3.14159265;
+    vec3 dir = vec3(cos(theta) * cos(phi), sin(theta), cos(theta) * sin(phi));
+    float up = max(dir.y, 0.0);
+    vec3 col = mix(uHorizon, uZenith, 1.0 - exp(-up * 3.4));
+    float s = max(dot(dir, uSun), 0.0);
+    col += uLight * (pow(s, 6.0) * 0.10 + pow(s, 60.0) * 0.28);
+
+    // Cumulus sur un plafond plat : la perspective les tasse vers l'horizon
+    if (dir.y > 0.012) {
+        vec2 p = dir.xz / (dir.y + 0.09) * 1.15 + uSeed;
+        float base = fbm(p + 0.35 * fbm(p * 1.9));
+        float cover = smoothstep(1.0 - uClouds, 1.0 - uClouds + 0.24, base);
+        float toSun = fbm(p + normalize(uSun.xz + 1e-4) * 0.13 + 0.35 * fbm(p * 1.9));
+        float lit = clamp(0.62 + (base - toSun) * 3.4, 0.0, 1.0);
+        vec3 cloud = mix(vec3(0.55, 0.61, 0.70), vec3(1.0) * mix(vec3(1.0), uLight, 0.35) * 1.16, lit);
+        cloud += uLight * pow(s, 14.0) * 0.45;
+        float haze = smoothstep(0.015, 0.20, dir.y);
+        col = mix(col, cloud, cover * haze * 0.95);
+    }
+    col += uLight * smoothstep(0.99955, 0.99985, s) * 14.0;
+    // Sous l'horizon : sol moyen, utile aux reflets
+    col = mix(col, vec3(0.10, 0.15, 0.07), smoothstep(0.0, -0.06, dir.y));
+    gl_FragColor = vec4(col, 1.0);
+}`;
+
+export class Sky {
+    constructor(renderer) {
+        this.renderer = renderer;
+        this.target = new THREE.WebGLRenderTarget(4096, 2048, { type: THREE.HalfFloatType, depthBuffer: false });
+        this.target.texture.mapping = THREE.EquirectangularReflectionMapping;
+        this.pmrem = new THREE.PMREMGenerator(renderer);
+        this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+            vertexShader: VERTEX,
+            fragmentShader: FRAGMENT,
+            depthTest: false,
+            depthWrite: false,
+            uniforms: {
+                uSun: { value: new THREE.Vector3() }, uZenith: { value: new THREE.Color() },
+                uHorizon: { value: new THREE.Color() }, uLight: { value: new THREE.Color() },
+                uClouds: { value: 0 }, uSeed: { value: 0 }
+            }
+        }));
+        this.quad.frustumCulled = false;
+        this.stage = new THREE.Scene();
+        this.stage.add(this.quad);
+        this.camera = new THREE.Camera();
+        this.sunDir = new THREE.Vector3();
+        this.sunColor = new THREE.Color();
+        this.horizon = new THREE.Color();
+    }
+
+    paint(seed) {
+        const rng = makeRng(seed * 31 + 5);
+        const mood = MOODS[seed % MOODS.length];
+        // Soleil de côté et plutôt derrière le joueur : relief lisible sans contre-jour
+        const side = rng() < 0.5 ? -1 : 1;
+        const azimuth = side * (0.9 + rng() * 0.9);
+        const elevation = mood.sun * Math.PI / 180;
+        this.sunDir.set(Math.sin(azimuth) * Math.cos(elevation), Math.sin(elevation), Math.cos(azimuth) * Math.cos(elevation) * 0.8).normalize();
+        this.sunColor.set(mood.light);
+        this.sunPower = mood.power;
+        this.horizon.set(mood.horizon);
+
+        const u = this.quad.material.uniforms;
+        u.uSun.value.copy(this.sunDir);
+        u.uZenith.value.set(mood.zenith);
+        u.uHorizon.value.copy(this.horizon);
+        u.uLight.value.copy(this.sunColor);
+        u.uClouds.value = mood.clouds;
+        u.uSeed.value = rng() * 40;
+
+        const previous = this.renderer.getRenderTarget();
+        this.renderer.setRenderTarget(this.target);
+        this.renderer.render(this.stage, this.camera);
+        this.renderer.setRenderTarget(previous);
+
+        if (this.environment) this.environment.dispose();
+        this.environment = this.pmrem.fromEquirectangular(this.target.texture);
+        return this.environment.texture;
+    }
+}

@@ -1,4 +1,5 @@
-const PhysicsEngine = require('../js/physics_ultimate.js');
+import { PhysicsEngine, GOLF_BAG } from '../src/physics/PhysicsEngine.js';
+import { describe, test, expect } from './runner.js';
 
 describe('Chipping Engine Matrix Analysis', () => {
 
@@ -16,7 +17,7 @@ describe('Chipping Engine Matrix Analysis', () => {
             describe(`Club: ${clubKey}`, () => {
                 clubSpeeds.forEach(speed => {
                     test(`Speed: ${speed} mph`, () => {
-                        const club = PhysicsEngine.GOLF_BAG[clubKey];
+                        const club = GOLF_BAG[clubKey];
                         const input = {
                             clubSpeedMph: speed,
                             powerFactor: 1,
@@ -34,7 +35,7 @@ describe('Chipping Engine Matrix Analysis', () => {
 
                         // Logique de sac : Le LW doit toujours voler plus haut que le PW à vitesse égale
                         if (clubKey === 'LW') {
-                            const pwParams = PhysicsEngine.calculateLaunchParams(input, PhysicsEngine.GOLF_BAG['PW']);
+                            const pwParams = PhysicsEngine.calculateLaunchParams(input, GOLF_BAG['PW']);
                             const pwRes = PhysicsEngine.simulateChipping(pwParams, standardWeather, 10);
                             expect(result.maxHeight).toBeGreaterThanOrEqual(pwRes.maxHeight);
                         }
@@ -46,7 +47,7 @@ describe('Chipping Engine Matrix Analysis', () => {
 
     // --- SUITE 2 : SENSIBILITÉ AUX SURFACES (STIMP METER) ---
     describe('2. Green Speed Sensitivity (SW @ 20mph)', () => {
-        const club = PhysicsEngine.GOLF_BAG['SW'];
+        const club = GOLF_BAG['SW'];
         const input = { clubSpeedMph: 20, powerFactor: 1, efficiency: 1, clubFaceAngle: 0, pathDeviationDeg: 0 };
         const params = PhysicsEngine.calculateLaunchParams(input, club);
 
@@ -68,7 +69,7 @@ describe('Chipping Engine Matrix Analysis', () => {
 
     // --- SUITE 3 : INFLUENCE DE LA TECHNIQUE (BALL POSITION) ---
     describe('3. Technique Impact: Ball Position (PW @ 25mph)', () => {
-        const club = PhysicsEngine.GOLF_BAG['PW'];
+        const club = GOLF_BAG['PW'];
         const input = { clubSpeedMph: 25, powerFactor: 1, efficiency: 1, clubFaceAngle: 0, pathDeviationDeg: 0 };
 
         test('Balle arrière (-15cm) : Trajectoire basse / Plus de roule', () => {
@@ -103,14 +104,14 @@ describe('Chipping Engine Matrix Analysis', () => {
     // --- SUITE 4 : CAS LIMITES (EDGE CASES) ---
     describe('4. Edge Cases and Safety', () => {
         test('Very low power (5mph) should still register a shot', () => {
-            const club = PhysicsEngine.GOLF_BAG['SW'];
+            const club = GOLF_BAG['SW'];
             const params = PhysicsEngine.calculateLaunchParams({ clubSpeedMph: 5, efficiency: 1, powerFactor: 1, clubFaceAngle: 0, pathDeviationDeg: 0 }, club);
             const res = PhysicsEngine.simulateChipping(params, standardWeather, 10);
             expect(res.totalDistance).toBeGreaterThan(0);
         });
 
         test('Extreme wind on a chip should have minimal but non-zero effect', () => {
-            const club = PhysicsEngine.GOLF_BAG['PW'];
+            const club = GOLF_BAG['PW'];
             const params = PhysicsEngine.calculateLaunchParams({ clubSpeedMph: 20, efficiency: 1, powerFactor: 1, clubFaceAngle: 0, pathDeviationDeg: 0 }, club);
 
             const noWind = PhysicsEngine.simulateChipping(params, { windSpeed: 0 }, 10);
