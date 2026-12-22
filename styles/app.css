@@ -1069,6 +1069,21 @@ body:not([data-screen="practice"]) #practice {
     }
 }
 
+/* Balle tirée à la main : seule la jauge reste, à côté de la balle */
+.is-pulling .shot-panel,
+.is-pulling #minimap {
+    opacity: 0;
+    pointer-events: none;
+}
+
+@media (min-width: 561px) {
+    .is-pulling .gauge {
+        left: calc(50% + 2.5rem);
+        right: .5rem;
+        margin-right: 0;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
 
     #game-canvas,

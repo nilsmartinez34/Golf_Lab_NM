@@ -136,6 +136,7 @@ export class Hud {
     showGauge(input, shot, mark) {
         $('gauge').classList.add('is-on');
         const { power, needle, phase } = input;
+        $('game').classList.toggle('is-pulling', phase === 'pull'); // le doigt suffit : on libère la vue
         const putt = shot.type === 'putt';
         $('gauge-fill').style.setProperty('--power', `${power / MAX_POWER * 100}%`);
         $('gauge-title').textContent = putt ? 'Longueur du putt à plat' : power > 1 ? 'Puissance, vous forcez' : 'Puissance';
@@ -156,7 +157,10 @@ export class Hud {
                     : 'Relâchez en bas de l\'arc';
     }
 
-    hideGauge() { $('gauge').classList.remove('is-on'); }
+    hideGauge() {
+        $('gauge').classList.remove('is-on');
+        $('game').classList.remove('is-pulling');
+    }
 
     say(text, seconds = 2.6) {
         const box = $('hud-message');
