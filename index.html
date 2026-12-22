@@ -121,357 +121,172 @@
 
     <!-- PRACTICE -->
     <div id="practice">
-        <div class="app-container">
-            <nav class="tabs-nav">
-                <button class="tab-link" id="tab-swing">SWING</button>
-                <button class="tab-link" id="tab-chip">CHIP</button>
-                <button class="tab-link" id="tab-putt">PUTT</button>
-                <button class="tab-link" id="tab-game">JEU</button>
-            </nav>
-            <header class="top-metrics" id="main-metrics"></header>
-            <main class="gameplay-zone">
-                <canvas id="golfCanvas"></canvas>
-                <div id="mode-content"></div>
-                <div class="weather-hud" id="weather-hud">
-                    <div class="wind-indicator">
-                        <div class="wind-arrow" id="wind-arrow">↑</div>
-                        <span id="wind-speed-hud">0 km/h</span>
-                    </div>
-                    <div class="air-extra"><span id="alt-temp-hud">0m · 20°C</span></div>
-                </div>
-                <button id="btn-history-trigger" class="history-fab" title="Historique des coups"><span>HISTO</span></button>
-                <button id="btn-memo-trigger" class="memo-fab"><span>MÉMO</span></button>
-            </main>
-            <footer class="bottom-controls" id="main-footer"></footer>
-        </div>
+        <nav class="lab-tabs" aria-label="Mode de practice">
+            <button type="button" id="tab-swing">Swing</button>
+            <button type="button" id="tab-chip">Chip</button>
+            <button type="button" id="tab-putt">Putt</button>
+            <button type="button" id="tab-game" class="lab-home">Accueil</button>
+        </nav>
 
-        <div class="modal" id="settings-modal" style="display: none;">
-            <div class="modal-content">
-                <h3>RÉGLAGES</h3>
-                <div class="setting-group">
-                    <label>VITESSE DE SWING</label>
-                    <input type="range" id="slider-speed-boost" min="0.5" max="2.0" step="0.1" value="1.0">
-                    <span id="val-speed-boost">x1.0</span>
-                </div>
+        <section class="lab-data" id="main-metrics" aria-label="Mesures du coup" aria-live="polite"></section>
 
-                <h4 style="margin: 1.25rem 0 0.625rem 0; color: var(--accent); font-size: 0.75rem; letter-spacing: 1px;">MÉTÉO
-                    ET ATMOSPHÈRE</h4>
-
-                <div class="setting-group">
-                    <label>ALTITUDE (m)</label>
-                    <input type="range" id="slider-altitude" min="0" max="5000" step="50" value="0">
-                    <span id="val-altitude">0m</span>
-                </div>
-                <div class="setting-group">
-                    <label>TEMP (°C)</label>
-                    <input type="range" id="slider-temp" min="-10" max="50" step="1" value="20">
-                    <span id="val-temp">20°C</span>
-                </div>
-                <div class="setting-group">
-                    <label>VENT (km/h)</label>
-                    <input type="range" id="slider-wind-speed" min="0" max="100" step="1" value="0">
-                    <span id="val-wind-speed">0 km/h</span>
-                </div>
-                <div class="setting-group">
-                    <label>DIRECTION DU VENT (°)</label>
-                    <input type="range" id="slider-wind-dir" min="0" max="359" step="1" value="0">
-                    <span id="val-wind-dir">0° (dos)</span>
-                </div>
-
-                <button class="close-btn" id="btnCloseSettings">FERMER</button>
+        <main class="lab-scene">
+            <canvas id="golfCanvas" role="img" aria-label="Trajectoire du coup"></canvas>
+            <div class="lab-tools">
+                <button type="button" class="btn btn-small" id="btn-history-trigger">Historique</button>
+                <button type="button" class="btn btn-small" id="btn-memo-trigger">Mémo</button>
+                <button type="button" class="btn btn-small" id="btn-settings-trigger">Réglages</button>
             </div>
-        </div>
+            <button type="button" class="lab-wind" id="weather-hud" title="Régler la météo">
+                <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18.5" /><path id="wind-arrow" d="M20 5 L27 20 L22 18.5 L22 34 L18 34 L18 18.5 L13 20 Z" /></svg>
+                <span><strong id="wind-speed-hud"></strong><span id="alt-temp-hud"></span></span>
+            </button>
+            <p class="lab-legend"><span>Balle lente</span><i></i><span>rapide</span></p>
+        </main>
 
-        <div class="modal" id="history-modal" style="display: none;">
-            <div class="modal-content history-content">
-                <h3>HISTORIQUE DES COUPS</h3>
-                <div id="history-list" class="history-scroll-area">
-                    <!-- History items injected here -->
-                </div>
-                <button class="close-btn" id="btnCloseHistory">FERMER</button>
-            </div>
-        </div>
-
-        <div class="modal" id="memo-modal" style="display: none;">
-            <div class="modal-content">
-                <div id="memo-body" class="memo-scroll-area">
-                    <div class="memo-content">
-                        <h2 style="margin-top:0; color:#4ADE80;">MÉMO STRATÉGIQUE</h2>
-
-                        <div class="memo-section" style="border-color: #4ADE80;">
-                            <h3>🟢 PUTTING (Stimp 10)</h3>
-                            <table class="memo-table">
-                                <tr><td>Aim Point</td><td><b>7.5 cm</b> / degré de pente</td></tr>
-                                <tr><td>Play As (Montée)</td><td><b>+12 cm</b> / degré</td></tr>
-                                <tr><td>Play As (Descente)</td><td><b>-10 cm</b> / degré</td></tr>
-                            </table>
-                        </div>
-
-                        <div class="memo-section" style="border-color: #FACC15;">
-                            <h3 style="color:#FACC15;">🟡 CHIPPING (Ratio Portée:Roule)</h3>
-                            <table class="memo-table">
-                                <tr><th>Club</th><th>Ratio</th><th>Usage</th></tr>
-                                <tr><td>7i</td><td><b>1 : 4.3</b></td><td>Bump & Run</td></tr>
-                                <tr><td>PW</td><td><b>1 : 2.7</b></td><td>Standard</td></tr>
-                                <tr><td>SW</td><td><b>1 : 2.0</b></td><td>Zone courte</td></tr>
-                                <tr><td>LW</td><td><b>1 : 1.7</b></td><td>Lobé</td></tr>
-                                <tr><td>Put</td><td><b>1 : 39</b></td><td>Bord de green</td></tr>
-                            </table>
-                        </div>
-
-                        <div class="memo-section" style="border-color: #F87171;">
-                            <h3 style="color:#F87171;">🔴 SWING : VENT (105mph)</h3>
-                            <table class="memo-table">
-                                <tr><th>Vent</th><th>10 km/h</th><th>20 km/h</th></tr>
-                                <tr><td>Face</td><td>-2.1m (+0.8m h)</td><td>-4.5m (+1.9m h)</td></tr>
-                                <tr><td>Dos</td><td>+1.6m (-0.5m h)</td><td>+3.2m (-1.1m h)</td></tr>
-                                <tr><td>Latéral</td><td>1.8m dérive</td><td>3.7m dérive</td></tr>
-                            </table>
-                        </div>
-                    </div>
-
-                </div>
-                <button class="close-btn" id="btnCloseMemo">FERMER</button>
-            </div>
-        </div>
+        <footer class="lab-console" id="main-footer"></footer>
     </div>
 
+    <dialog id="settings-modal" class="sheet">
+        <h2>Réglages</h2>
+        <label class="setting"><span>Vitesse de swing</span><output id="val-speed-boost">× 1,0</output>
+            <input type="range" id="slider-speed-boost" min="0.5" max="2.0" step="0.1" value="1.0"></label>
+        <h3>Météo</h3>
+        <label class="setting"><span>Altitude</span><output id="val-altitude">0 m</output>
+            <input type="range" id="slider-altitude" min="0" max="5000" step="50" value="0"></label>
+        <label class="setting"><span>Température</span><output id="val-temp">20 °C</output>
+            <input type="range" id="slider-temp" min="-10" max="50" step="1" value="20"></label>
+        <label class="setting"><span>Vent</span><output id="val-wind-speed">0 km/h</output>
+            <input type="range" id="slider-wind-speed" min="0" max="100" step="1" value="0"></label>
+        <label class="setting"><span>Direction du vent</span><output id="val-wind-dir">0°, dans le dos</output>
+            <input type="range" id="slider-wind-dir" min="0" max="359" step="1" value="0"></label>
+        <button type="button" class="btn btn-main" data-close>Fermer</button>
+    </dialog>
+
+    <dialog id="history-modal" class="sheet sheet-mid">
+        <h2>Historique des coups</h2>
+        <ol id="history-list" class="history"></ol>
+        <button type="button" class="btn btn-main" data-close>Fermer</button>
+    </dialog>
+
+    <dialog id="memo-modal" class="sheet sheet-mid">
+        <h2>Mémo</h2>
+        <h3>Putting, stimp 10</h3>
+        <table class="memo">
+            <tr><th scope="row">Visée</th><td>7,5 cm par degré de pente</td></tr>
+            <tr><th scope="row">Force en montée</th><td>+12 cm par degré</td></tr>
+            <tr><th scope="row">Force en descente</th><td>−10 cm par degré</td></tr>
+        </table>
+        <h3>Chip, portée pour roule</h3>
+        <table class="memo">
+            <tr><th scope="row">7i</th><td>1 pour 4,3</td><td>Bump and run</td></tr>
+            <tr><th scope="row">PW</th><td>1 pour 2,7</td><td>Standard</td></tr>
+            <tr><th scope="row">SW</th><td>1 pour 2,0</td><td>Zone courte</td></tr>
+            <tr><th scope="row">LW</th><td>1 pour 1,7</td><td>Lobé</td></tr>
+            <tr><th scope="row">Put</th><td>1 pour 39</td><td>Bord de green</td></tr>
+        </table>
+        <h3>Vent au driver, 105 mph</h3>
+        <table class="memo">
+            <tr><th scope="col">Vent</th><th scope="col">10 km/h</th><th scope="col">20 km/h</th></tr>
+            <tr><th scope="row">De face</th><td>−2,1 m (+0,8 m de haut)</td><td>−4,5 m (+1,9 m de haut)</td></tr>
+            <tr><th scope="row">Dans le dos</th><td>+1,6 m (−0,5 m de haut)</td><td>+3,2 m (−1,1 m de haut)</td></tr>
+            <tr><th scope="row">De côté</th><td>1,8 m de dérive</td><td>3,7 m de dérive</td></tr>
+        </table>
+        <button type="button" class="btn btn-main" data-close>Fermer</button>
+    </dialog>
+
     <template id="tpl-swing">
-        <div class="metric-container" id="swing-metrics-header">
-            <div class="metric-group">
-                <div class="metric-item">
-                    <span class="label">CARRY</span>
-                    <div class="value-group"><span id="val-m1">--</span><span class="unit">M</span></div>
-                </div>
-                <div class="metric-item">
-                    <span class="label">TOTAL</span>
-                    <div class="value-group"><span id="val-m2">--</span><span class="unit">M</span></div>
-                </div>
-                <div class="metric-item">
-                    <span class="label">BACKSPIN</span>
-                    <div class="value-group"><span id="val-spin-back">--</span><span class="unit">RPM</span></div>
-                </div>
-                <div class="metric-item">
-                    <span class="label">SIDESPIN</span>
-                    <div class="value-group"><span id="val-spin-side">--</span><span class="unit">RPM</span></div>
-                </div>
-            </div>
-            <div class="metric-group">
-                <div class="metric-item">
-                    <span class="label">SMASH</span>
-                    <div class="value-group"><span id="val-smash">--</span></div>
-                </div>
-                <div class="metric-item">
-                    <span class="label">SIDE</span>
-                    <div class="value-group"><span id="val-m3">--</span><span class="unit" id="unit-m3">R</span></div>
-                </div>
-            </div>
+        <div data-part="data">
+            <p class="reading reading-main"><span>Carry</span><strong id="val-m1"></strong><small>m</small></p>
+            <p class="reading reading-second"><span>Total</span><strong id="val-m2"></strong><small>m</small></p>
+            <dl class="readings">
+                <div><dt>Écart</dt><dd><b id="val-m3"></b> <span id="unit-m3">m</span></dd></div>
+                <div><dt>Club</dt><dd><b id="hud-club-speed"></b> mph</dd></div>
+                <div><dt>Balle</dt><dd><b id="hud-ball-speed"></b> mph</dd></div>
+                <div><dt>Smash</dt><dd><b id="val-smash"></b></dd></div>
+                <div><dt>Backspin</dt><dd><b id="val-spin-back"></b> tr/min</dd></div>
+                <div><dt>Sidespin</dt><dd><b id="val-spin-side"></b> tr/min</dd></div>
+                <div><dt>Départ</dt><dd><b id="hud-path"></b></dd></div>
+                <div><dt>Face to path</dt><dd><b id="hud-face"></b></dd></div>
+            </dl>
         </div>
-
-        <!-- CONTENT -->
-        <div id="swing-content">
-            <div class="hud bottom-left" id="hud-swing-left">
-                <span class="hud-title">SPEED</span>
-                <div class="hud-item"><span class="hud-label">CLUB</span><span class="hud-value"
-                        id="hud-club-speed">--</span><span class="hud-unit">MPH</span></div>
-                <div class="hud-item"><span class="hud-label">BALL</span><span class="hud-value"
-                        id="hud-ball-speed">--</span><span class="hud-unit">MPH</span></div>
+        <div data-part="console" class="console-swing">
+            <div class="clubs" id="club-belt" role="group" aria-label="Club"></div>
+            <label class="dial dial-speed"><span>Vitesse de club</span><output id="speed-label"></output>
+                <input type="range" id="input-power" min="10" max="150" value="90"></label>
+            <div class="dial dial-angle">
+                <svg viewBox="0 0 48 48" aria-hidden="true"><path class="axis" d="M24 4V44" /><g id="icon-path"><path d="M24 42V8M18 15l6-7 6 7" /></g><circle cx="24" cy="24" r="4" /></svg>
+                <span>Chemin</span>
+                <button type="button" id="btn-path-minus" aria-label="Chemin plus à gauche">−</button><output id="path-label"></output><button type="button" id="btn-path-plus" aria-label="Chemin plus à droite">+</button>
             </div>
-            <div class="hud bottom-right" id="hud-swing-right">
-                <span class="hud-title">IMPACT</span>
-                <div class="hud-item"><span class="hud-label">PATH ANGLE</span><span class="hud-value" id="hud-path">--</span>
-                </div>
-                <div class="hud-item"><span class="hud-label">FACE TO PATH</span><span class="hud-value" id="hud-face">--</span>
-                </div>
+            <div class="dial dial-angle">
+                <svg viewBox="0 0 48 48" aria-hidden="true"><path class="axis" d="M24 4V44" /><g id="icon-face"><path class="blade" d="M9 25h30v7q-15 5-30 0z" /></g><circle cx="24" cy="19" r="4" /></svg>
+                <span>Face</span>
+                <button type="button" id="btn-face-minus" aria-label="Fermer la face">−</button><output id="face-angle-label"></output><button type="button" id="btn-face-plus" aria-label="Ouvrir la face">+</button>
             </div>
-        </div>
-
-        <!-- FOOTER -->
-        <div id="swing-footer" class="footer-segment">
-            <div class="swing-dashboard-compact">
-                <div class="control-item speed-h">
-                    <span class="ctrl-label-mini">SPEED</span>
-                    <div class="h-slider-container">
-                        <input type="range" id="input-power" min="10" max="150" value="90" class="h-slider-input speed-slider">
-                        <div id="speed-fill-h" class="speed-gauge-fill-h"></div>
-                    </div>
-                    <span id="speed-label" class="ctrl-value-mini">90 MPH</span>
-                </div>
-                <div class="h-controls-compact">
-                    <div class="control-item h-item-compact">
-                        <span class="ctrl-label-mini">PATH</span>
-                        <div class="angle-adjust-group">
-                            <div class="angle-buttons-vertical">
-                                <button class="angle-btn" id="btn-path-plus">+</button>
-                                <button class="angle-btn" id="btn-path-minus">−</button>
-                            </div>
-                            <span id="path-label" class="angle-value">0°</span>
-                        </div>
-                    </div>
-                    <div class="control-item h-item-compact">
-                        <span class="ctrl-label-mini">FACE</span>
-                        <div class="angle-adjust-group">
-                            <div class="angle-buttons-vertical">
-                                <button class="angle-btn" id="btn-face-plus">+</button>
-                                <button class="angle-btn" id="btn-face-minus">−</button>
-                            </div>
-                            <span id="face-angle-label" class="angle-value">0°</span>
-                        </div>
-                    </div>
-                    <div class="control-item h-item-compact">
-                        <span class="ctrl-label-mini">ATTACK</span>
-                        <div class="angle-adjust-group">
-                            <div class="angle-buttons-vertical">
-                                <button class="angle-btn" id="btn-attack-plus">+</button>
-                                <button class="angle-btn" id="btn-attack-minus">−</button>
-                            </div>
-                            <span id="attack-label" class="angle-value">0°</span>
-                        </div>
-                    </div>
-                    <button class="action-btn-punchy-compact" id="btnSwing">SWING</button>
-                </div>
+            <div class="dial dial-angle">
+                <svg viewBox="0 0 48 48" aria-hidden="true"><path class="axis" d="M4 30H44" /><g id="icon-attack"><path d="M6 26H40M33 20l7 6-7 6" /></g><circle cx="24" cy="26" r="4" /></svg>
+                <span>Attaque</span>
+                <button type="button" id="btn-attack-minus" aria-label="Attaque plus descendante">−</button><output id="attack-label"></output><button type="button" id="btn-attack-plus" aria-label="Attaque plus montante">+</button>
             </div>
-            <div class="club-belt-container">
-                <div class="club-belt" id="club-belt"></div>
-            </div>
+            <button type="button" class="btn btn-main btn-strike" id="btnSwing">Frapper</button>
         </div>
     </template>
 
     <template id="tpl-chip">
-        <div class="metric-container" id="chip-metrics-header">
-            <!-- Line 1: Distances -->
-            <div class="metric-group">
-                <div class="metric-item">
-                    <span class="label">CARRY</span>
-                    <div class="value-group"><span id="chip-val-carry">--</span><span class="unit">M</span></div>
-                </div>
-                <div class="metric-item">
-                    <span class="label">ROLL</span>
-                    <div class="value-group"><span id="chip-val-roll">--</span><span class="unit">M</span></div>
-                </div>
-                <div class="metric-item">
-                    <span class="label">TOTAL</span>
-                    <div class="value-group"><span id="chip-val-total">--</span><span class="unit">M</span></div>
-                </div>
-            </div>
-            <!-- Line 2: Technical Data -->
-            <div class="metric-group">
-                <div class="metric-item">
-                    <span class="label">APEX</span>
-                    <div class="value-group"><span id="chip-val-apex">--</span><span class="unit">M</span></div>
-                </div>
-                <div class="metric-item">
-                    <span class="label">RATIO</span>
-                    <div class="value-group"><span id="chip-val-ratio">--</span><span class="unit">%</span></div>
-                </div>
-                <div class="metric-item">
-                    <span class="label">DYN LOFT</span>
-                    <div class="value-group"><span id="chip-val-loft">--</span><span class="unit">°</span></div>
-                </div>
-                <div class="metric-item">
-                    <span class="label">SPIN</span>
-                    <div class="value-group"><span id="chip-val-spin">--</span><span class="unit">RPM</span></div>
-                </div>
-            </div>
+        <div data-part="data">
+            <p class="reading reading-main"><span>Total</span><strong id="chip-val-total"></strong><small>m</small></p>
+            <p class="reading reading-second"><span>Carry</span><strong id="chip-val-carry"></strong><small>m</small></p>
+            <dl class="readings">
+                <div><dt>Roule</dt><dd><b id="chip-val-roll"></b> m</dd></div>
+                <div><dt>Part de roule</dt><dd><b id="chip-val-ratio"></b> %</dd></div>
+                <div><dt>Hauteur</dt><dd><b id="chip-val-apex"></b> m</dd></div>
+                <div><dt>Loft dynamique</dt><dd><b id="chip-val-loft"></b>°</dd></div>
+                <div><dt>Backspin</dt><dd><b id="chip-val-spin"></b> tr/min</dd></div>
+            </dl>
         </div>
-
-        <!-- CONTENT -->
-        <div id="chip-content">
-            <div class="hud bottom-right">
-                <span class="hud-title">CHIP CONFIG</span>
-                <div class="hud-item"><span class="hud-label">SPEED</span><span class="hud-value" id="chip-speed-label">20
-                        MPH</span></div>
+        <div data-part="console" class="console-chip">
+            <div class="clubs" id="chip-clubs" role="group" aria-label="Club"></div>
+            <label class="dial dial-speed"><span>Vitesse de club</span><output id="chip-speed-label"></output>
+                <input type="range" id="chip-input-power" min="5" max="30" value="20"></label>
+            <div class="dial dial-angle dial-plain">
+                <span>Position de balle</span>
+                <button type="button" id="btn-pos-minus" aria-label="Reculer la balle">−</button><output id="val-ball-pos"></output><button type="button" id="btn-pos-plus" aria-label="Avancer la balle">+</button>
             </div>
-        </div>
-
-        <!-- FOOTER -->
-        <div id="chip-footer" class="footer-segment">
-            <div class="chip-dashboard">
-                <div class="chip-config-group">
-                    <div class="chip-item">
-                        <select id="chip-club-select" class="club-dropdown"></select>
-                    </div>
-                    <div class="chip-item">
-                        <div class="control-item h-item-compact" style="margin-bottom:0;">
-                            <span class="ctrl-label-mini">BALL POS</span>
-                            <div class="angle-adjust-group">
-                                <button class="adjust-btn-small" id="btn-pos-minus">-</button>
-                                <span id="val-ball-pos" class="angle-value" style="min-width:40px">0 cm</span>
-                                <button class="adjust-btn-small" id="btn-pos-plus">+</button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <div class="chip-slider-group">
-                    <input type="range" id="chip-input-power" min="5" max="30" value="20" class="h-slider-input"
-                        style="width:100%">
-                    <div class="green-conf">
-                        <button class="green-btn" id="btn-green-speed">GRN 10</button>
-                    </div>
-                </div>
-                <button class="action-btn-putt-rect" id="btnChip">CHIP</button>
+            <div class="dial dial-stimp">
+                <span>Vitesse du green, stimp</span>
+                <div class="choices" id="green-speeds" role="group" aria-label="Vitesse du green"></div>
             </div>
+            <button type="button" class="btn btn-main btn-strike" id="btnChip">Chipper</button>
         </div>
     </template>
 
     <template id="tpl-putt">
-        <div class="metric-container" id="putt-metrics-header">
-            <div class="metric-grid-top">
-                <div class="metric-item">
-                    <span class="label">AIM</span>
-                    <div class="value-group"><span id="putt-val-aim">0,00</span><span class="unit" id="putt-unit-aim">m
-                            LEFT</span></div>
-                </div>
-                <div class="metric-item">
-                    <span class="label">PLAY AS</span>
-                    <div class="value-group"><span id="putt-val-playas">0,00</span><span class="unit">m EFFORT</span></div>
-                </div>
-            </div>
-            <div class="metric-item full-width">
-                <span class="label">APEX</span>
-                <div class="value-group"><span id="putt-val-apex">0,00 / 0,00</span><span class="unit">X / Y</span></div>
-            </div>
+        <div data-part="data">
+            <p class="reading reading-main"><span>Viser</span><strong id="putt-val-aim"></strong><small id="putt-unit-aim">m</small></p>
+            <p class="reading reading-second"><span>Jouer pour</span><strong id="putt-val-playas"></strong><small>m</small></p>
+            <dl class="readings">
+                <div><dt>Écart maximal</dt><dd><b id="putt-val-apex-x"></b> m</dd></div>
+                <div><dt>Atteint à</dt><dd><b id="putt-val-apex-y"></b> m</dd></div>
+            </dl>
         </div>
-
-        <!-- CONTENT -->
-        <div id="putt-content">
-            <button class="circle-btn back-btn" id="btnPuttBack">←</button>
-            <div class="putt-actions-top">
-                <button class="circle-btn status-btn active">✓</button>
-                <button class="circle-btn menu-btn">☰</button>
+        <div data-part="console" class="console-putt">
+            <div class="dial dial-angle dial-plain">
+                <span>Distance du trou</span>
+                <button type="button" id="btn-dist-minus" aria-label="Rapprocher le trou">−</button><output id="label-putt-dist"></output><button type="button" id="btn-dist-plus" aria-label="Éloigner le trou">+</button>
             </div>
-            <div class="putt-sub-overlay">
-                <span class="overlay-label top-left">AIM POINT</span>
-                <span class="overlay-label top-right">HISTORY</span>
+            <div class="dial dial-angle">
+                <svg viewBox="0 0 48 48" aria-hidden="true"><path class="axis" d="M4 28H44" /><g id="icon-slope-x"><path d="M5 28H43" /></g></svg>
+                <span>Dévers <em id="hint-slope-x"></em></span>
+                <button type="button" id="btn-slope-x-minus" aria-label="Dévers plus à gauche">−</button><output id="val-slope-x"></output><button type="button" id="btn-slope-x-plus" aria-label="Dévers plus à droite">+</button>
             </div>
-            <div class="side-control left">
-                <span class="side-label">SLOPE Y</span>
-                <button class="adjust-btn" id="btn-slope-y-plus">+</button>
-                <span class="side-value" id="val-slope-y">0,00°</span>
-                <button class="adjust-btn" id="btn-slope-y-minus">-</button>
+            <div class="dial dial-angle">
+                <svg viewBox="0 0 48 48" aria-hidden="true"><path class="axis" d="M4 28H44" /><g id="icon-slope-y"><path d="M5 28H43M36 28V12l-8 4 8 4" /></g></svg>
+                <span>Pente <em id="hint-slope-y"></em></span>
+                <button type="button" id="btn-slope-y-minus" aria-label="Plus en descente">−</button><output id="val-slope-y"></output><button type="button" id="btn-slope-y-plus" aria-label="Plus en montée">+</button>
             </div>
-            <div class="side-control right">
-                <span class="side-label">SLOPE X</span>
-                <button class="adjust-btn" id="btn-slope-x-plus">+</button>
-                <span class="side-value" id="val-slope-x">3,00°</span>
-                <button class="adjust-btn" id="btn-slope-x-minus">-</button>
-            </div>
-        </div>
-
-        <!-- FOOTER -->
-        <div id="putt-footer" class="footer-segment">
-            <div class="putt-dashboard-horizontal">
-                <button class="footer-btn reset-btn-circle" id="btnResetPutt" title="Reset">↺</button>
-                <div class="target-control-center">
-                    <span class="target-label-mini">TARGET DISTANCE</span>
-                    <div class="distance-adjust-group">
-                        <button class="adjust-btn-small" id="btn-dist-minus">-</button>
-                        <span class="target-value" id="label-putt-dist">5,00m</span>
-                        <button class="adjust-btn-small" id="btn-dist-plus">+</button>
-                    </div>
-                </div>
-                <button class="footer-btn action-btn-putt-rect" id="btnPutt">PUTT</button>
-            </div>
+            <button type="button" class="btn" id="btnResetPutt">Remettre à plat</button>
+            <button type="button" class="btn btn-main btn-strike" id="btnPutt">Putter</button>
         </div>
     </template>
 </body>

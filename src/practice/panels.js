@@ -1,149 +1,92 @@
 /**
- * Panneaux du practice : réglages, météo, historique et mémo.
+ * Fenêtres du practice : réglages, météo, historique et mémo.
  */
 import { appState, saveHistory } from './state.js';
+import { $, fr, paintSlider } from './widgets.js';
 
-export function initUI() {
-    // Settings Modal
-    const settingsModal = document.getElementById('settings-modal');
-    const weatherHud = document.getElementById('weather-hud');
-    if (weatherHud) weatherHud.onclick = () => settingsModal.style.display = 'flex';
+const windOrigin = (deg) => {
+    if (deg >= 315 || deg < 45) return 'dans le dos';
+    if (deg < 135) return 'vers la droite';
+    return deg < 225 ? 'de face' : 'vers la gauche';
+};
 
-    const btnCloseSettings = document.getElementById('btnCloseSettings');
-    if (btnCloseSettings) btnCloseSettings.onclick = () => settingsModal.style.display = 'none';
-
-    // History Modal
-    const historyModal = document.getElementById('history-modal');
-    const btnHistoryTrigger = document.getElementById('btn-history-trigger');
-    if (btnHistoryTrigger) {
-        btnHistoryTrigger.onclick = () => {
-            renderHistory();
-            historyModal.style.display = 'flex';
-        };
-    }
-    const btnCloseHistory = document.getElementById('btnCloseHistory');
-    if (btnCloseHistory) btnCloseHistory.onclick = () => historyModal.style.display = 'none';
-
-    const btnCloseMemo = document.getElementById('btnCloseMemo');
-    if (btnCloseMemo) btnCloseMemo.onclick = () => {
-        document.getElementById('memo-modal').style.display = 'none';
-    };
-
-    const memoModal = document.getElementById('memo-modal');
-    const btnMemoTrigger = document.getElementById('btn-memo-trigger');
-    if (btnMemoTrigger) btnMemoTrigger.onclick = () => { memoModal.style.display = 'flex'; };
-
-    // Fermeture au clic sur le fond
-    for (const modal of [settingsModal, historyModal, memoModal]) {
-        modal.addEventListener('click', (event) => {
-            if (event.target === modal) modal.style.display = 'none';
+export function initPanels() {
+    const dialogs = { settings: $('settings-modal'), history: $('history-modal'), memo: $('memo-modal') };
+    for (const dialog of Object.values(dialogs)) {
+        dialog.querySelector('[data-close]').onclick = () => dialog.close();
+        // un clic sur le fond vise la fenêtre elle-même, hors de son cadre
+        dialog.addEventListener('click', (e) => {
+            const box = dialog.getBoundingClientRect();
+            const inside = e.clientX >= box.left && e.clientX <= box.right && e.clientY >= box.top && e.clientY <= box.bottom;
+            if (e.target === dialog && !inside) dialog.close();
         });
     }
-
-    // Weather HUD sync
-    updateWeatherHUD();
-
-    // Settings Sliders
-    const boostSlider = document.getElementById('slider-speed-boost');
-    if (boostSlider) {
-        boostSlider.oninput = (e) => {
-            appState.speedFactor = parseFloat(e.target.value);
-            document.getElementById('val-speed-boost').textContent = `x${appState.speedFactor.toFixed(1)}`;
-        };
-    }
-
-    // Weather Inputs
-    const altSlider = document.getElementById('slider-altitude');
-    const tempSlider = document.getElementById('slider-temp');
-    const windSSlider = document.getElementById('slider-wind-speed');
-    const windDSlider = document.getElementById('slider-wind-dir');
-
-    if (altSlider) altSlider.oninput = (e) => {
-        appState.weather.altitude = parseInt(e.target.value);
-        document.getElementById('val-altitude').textContent = `${appState.weather.altitude}m`;
-        updateWeatherHUD();
+    $('btn-settings-trigger').onclick = () => dialogs.settings.showModal();
+    $('weather-hud').onclick = () => dialogs.settings.showModal();
+    $('btn-memo-trigger').onclick = () => dialogs.memo.showModal();
+    $('btn-history-trigger').onclick = () => {
+        renderHistory();
+        dialogs.history.showModal();
     };
-    if (tempSlider) tempSlider.oninput = (e) => {
-        appState.weather.temp = parseInt(e.target.value);
-        document.getElementById('val-temp').textContent = `${appState.weather.temp}°C`;
-        updateWeatherHUD();
-    };
-    if (windSSlider) windSSlider.oninput = (e) => {
-        appState.weather.windSpeed = parseInt(e.target.value);
-        document.getElementById('val-wind-speed').textContent = `${appState.weather.windSpeed} km/h`;
-        updateWeatherHUD();
-    };
-    if (windDSlider) windDSlider.oninput = (e) => {
-        appState.weather.windDir = parseInt(e.target.value);
-        let dirLabel = "";
-        const d = appState.weather.windDir;
-        if (d >= 315 || d < 45) dirLabel = "dos";
-        else if (d >= 45 && d < 135) dirLabel = "Cross-L";
-        else if (d >= 135 && d < 225) dirLabel = "face";
-        else dirLabel = "Cross-R";
-        document.getElementById('val-wind-dir').textContent = `${d}° (${dirLabel})`;
-        updateWeatherHUD();
-    };
+
+    const { weather } = appState;
+    bindSlider('slider-speed-boost', 'val-speed-boost', (v) => { appState.speedFactor = v; }, (v) => `× ${fr(v)}`);
+    bindSlider('slider-altitude', 'val-altitude', (v) => { weather.altitude = v; }, (v) => `${fr(v, 0)} m`);
+    bindSlider('slider-temp', 'val-temp', (v) => { weather.temp = v; }, (v) => `${fr(v, 0)} °C`);
+    bindSlider('slider-wind-speed', 'val-wind-speed', (v) => { weather.windSpeed = v; }, (v) => `${v} km/h`);
+    bindSlider('slider-wind-dir', 'val-wind-dir', (v) => { weather.windDir = v; }, (v) => `${v}°, ${windOrigin(v)}`);
 }
 
-function updateWeatherHUD() {
-    const w = appState.weather;
-    const arrow = document.getElementById('wind-arrow');
-    const speed = document.getElementById('wind-speed-hud');
-    if (arrow) arrow.style.transform = `rotate(${w.windDir}deg)`;
-    if (speed) speed.textContent = w.windSpeed > 0 ? `${w.windSpeed} km/h` : "NUL";
+function bindSlider(inputId, outputId, apply, format) {
+    const input = $(inputId);
+    input.oninput = () => {
+        const value = parseFloat(input.value);
+        apply(value);
+        $(outputId).textContent = format(value);
+        paintSlider(input);
+        updateWeather();
+    };
+    input.oninput();
+}
 
-    const extra = document.getElementById('alt-temp-hud');
-    if (extra) extra.textContent = `${w.altitude}m · ${w.temp}°C`;
+function updateWeather() {
+    const { windSpeed, windDir, altitude, temp } = appState.weather;
+    $('weather-hud').classList.toggle('is-calm', windSpeed === 0);
+    $('wind-arrow').style.transform = `rotate(${windDir}deg)`;
+    $('wind-speed-hud').textContent = windSpeed > 0 ? `${windSpeed} km/h` : 'Pas de vent';
+    $('alt-temp-hud').textContent = `${fr(altitude, 0)} m, ${fr(temp, 0)} °C`;
 }
 
 const HISTORY_FORMAT = {
-    Swing: (r) => [`${r.carryDistance.toFixed(1)} M`, `${Math.round(r.spinRpm)} RPM`],
-    Chip: (r) => [`${r.totalDistance.toFixed(1)} M`, `${r.rollDistance.toFixed(1)}m de roule`],
-    Putt: (r) => [`${r.totalDistance.toFixed(1)} M`, `${Math.abs(r.finalX).toFixed(2)}m d'écart`]
+    Swing: (r) => [`${fr(r.carryDistance)} m`, `${fr(r.spinRpm, 0)} tr/min`],
+    Chip: (r) => [`${fr(r.totalDistance)} m`, `dont ${fr(r.rollDistance)} m de roule`],
+    Putt: (r) => [`${fr(r.totalDistance)} m`, `${fr(Math.abs(r.finalX), 2)} m d'écart`]
 };
 
 export function addHistoryItem(type, result, clubName) {
     const [mainVal, subVal] = HISTORY_FORMAT[type](result);
-    const item = {
+    appState.history.unshift({
         type,
         club: clubName,
         mainVal,
         subVal,
         date: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    };
-    appState.history.unshift(item);
+    });
     saveHistory();
-    renderHistory();
-}
-
-export function openHistory() {
-    renderHistory();
-    document.getElementById('history-modal').style.display = 'flex';
 }
 
 function renderHistory() {
-    const list = document.getElementById('history-list');
-    if (!list) return;
-    list.innerHTML = '';
-    if (appState.history.length === 0) {
-        list.innerHTML = '<div style="text-align:center; padding:20px; color:rgba(255,255,255,0.2)">Aucune donnée</div>';
-        return;
-    }
-    appState.history.forEach(h => {
-        const div = document.createElement('div');
-        div.className = 'history-item';
-        div.innerHTML = `
-            <div class="his-left">
-                <span class="his-club">${(h.type === 'Swing' || h.type === 'Chip') ? h.club : 'PUTTER'}</span>
-                <span class="his-date">${h.date}</span>
-            </div>
-            <div class="his-metrics">
-                <div class="his-main">${h.mainVal}</div>
-                <div class="his-sub">${h.subVal}</div>
-            </div>
-        `;
-        list.appendChild(div);
+    const cell = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
+    const rows = appState.history.map((shot) => {
+        const row = document.createElement('li');
+        const club = shot.type === 'Putt' ? 'Putter' : `${shot.type}, ${shot.club}`;
+        row.append(cell('time', shot.date), cell('span', club), cell('b', shot.mainVal), cell('span', shot.subVal));
+        return row;
     });
+    if (!rows.length) {
+        const empty = cell('li', 'Aucun coup pour l\'instant. Frappez une balle, elle apparaîtra ici.');
+        empty.className = 'empty';
+        rows.push(empty);
+    }
+    $('history-list').replaceChildren(...rows);
 }
-

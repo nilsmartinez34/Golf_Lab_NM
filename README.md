@@ -53,7 +53,7 @@ Lancez `GolfLab.exe`, puis ouvrez `http://localhost:8130/tests/index.html`.
 
 ## Recompiler le lanceur
 
-Nécessaire seulement après une modification de `launcher/GolfLab.ps1`. Fermez d'abord le lanceur. Le module PS2EXE doit être installé (`Install-Module ps2exe -Scope CurrentUser`).
+Nécessaire seulement après une modification de `launcher/GolfLab.ps1` ou de l'icône (`launcher/icon.ps1` la dessine). Fermez d'abord le lanceur. Le module PS2EXE doit être installé (`Install-Module ps2exe -Scope CurrentUser`).
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File launcher\build.ps1

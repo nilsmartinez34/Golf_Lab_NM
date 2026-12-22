@@ -3,13 +3,11 @@
  */
 import { PhysicsEngine } from '../physics/PhysicsEngine.js';
 import { appState } from './state.js';
-import { animate, resizeCanvas } from './canvas.js';
-import { addHistoryItem, openHistory } from './panels.js';
+import { animate, resizeCanvas, stopAnimation } from './canvas.js';
+import { addHistoryItem } from './panels.js';
+import { $, fr, sideLabel, signed } from './widgets.js';
 
-const $ = (id) => document.getElementById(id);
-const fr = (value) => value.toFixed(2).replace('.', ',');
-
-export function initPuttUI({ onBack }) {
+export function initPuttUI() {
     const bind = (id, key, delta, min, max) => {
         $(id).onclick = () => {
             appState[key] = Math.max(min, Math.min(max, appState[key] + delta));
@@ -23,7 +21,6 @@ export function initPuttUI({ onBack }) {
     bind('btn-slope-y-plus', 'slopeY', 0.5, -10, 10);
     bind('btn-slope-y-minus', 'slopeY', -0.5, -10, 10);
 
-    $('btnPuttBack').onclick = onBack;
     $('btnPutt').onclick = () => {
         animate(appState.trajectoryResult);
         addHistoryItem('Putt', appState.trajectoryResult, 'Put');
@@ -33,18 +30,20 @@ export function initPuttUI({ onBack }) {
         updatePuttUI();
     };
 
-    document.querySelector('.putt-actions-top .menu-btn').onclick = openHistory;
-    const historyLabel = document.querySelector('.putt-sub-overlay .top-right');
-    historyLabel.style.cursor = 'pointer';
-    historyLabel.onclick = openHistory;
-
     updatePuttUI();
 }
 
 function updatePuttUI() {
-    $('val-slope-x').textContent = `${fr(appState.slopeX)}°`;
-    $('val-slope-y').textContent = `${fr(appState.slopeY)}°`;
-    $('label-putt-dist').textContent = `${fr(appState.puttDist)}m`;
+    const { slopeX, slopeY, puttDist } = appState;
+    stopAnimation();
+    $('val-slope-x').textContent = `${signed(slopeX)}°`;
+    $('val-slope-y').textContent = `${signed(slopeY)}°`;
+    $('hint-slope-x').textContent = slopeX === 0 ? '' : slopeX > 0 ? 'vers la droite' : 'vers la gauche';
+    $('hint-slope-y').textContent = slopeY === 0 ? '' : slopeY > 0 ? 'en montée' : 'en descente';
+    // schémas : angle doublé pour rester lisible
+    $('icon-slope-x').setAttribute('transform', `rotate(${slopeX * 2} 24 28)`);
+    $('icon-slope-y').setAttribute('transform', `rotate(${-slopeY * 2} 24 28)`);
+    $('label-putt-dist').textContent = `${fr(puttDist)} m`;
     solvePerfectPutt();
     resizeCanvas();
 }
@@ -72,8 +71,9 @@ export function solvePerfectPutt() {
     appState.trajectoryResult = { ...result, isPutt: true, apexPoint: apex };
 
     const displacement = power * Math.sin(aim * Math.PI / 180);
-    $('putt-val-aim').textContent = fr(Math.abs(displacement));
-    $('putt-unit-aim').textContent = displacement < 0 ? 'm LEFT' : displacement > 0 ? 'm RIGHT' : 'm';
-    $('putt-val-playas').textContent = fr(power);
-    $('putt-val-apex').textContent = `${fr(apex.x)} / ${fr(apex.y)}`;
+    $('putt-val-aim').textContent = fr(Math.abs(displacement), 2);
+    $('putt-unit-aim').textContent = sideLabel(displacement);
+    $('putt-val-playas').textContent = fr(power, 2);
+    $('putt-val-apex-x').textContent = fr(Math.abs(apex.x), 2);
+    $('putt-val-apex-y').textContent = fr(apex.y, 2);
 }

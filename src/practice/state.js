@@ -34,6 +34,8 @@ export const appState = {
 
     history: loadHistory(),
 
+    chipClub: GOLF_BAG.SW,
+
     weather: {
         altitude: 0,
         temp: 20,
@@ -45,8 +47,7 @@ export const appState = {
     chipGreenSpeed: 10,
     chipBounds: {
         maxDist: 40,
-        maxHeight: 20,
-        minHeight: -10
+        maxHeight: 20
     }
 };
 

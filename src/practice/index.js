@@ -1,30 +1,24 @@
 /**
- * Mode practice : onglets SWING / CHIP / PUTT.
- * Chaque onglet a son <template> dans index.html (métriques, contenu, pied de page).
+ * Practice : swing, chip et putt sur le même moteur physique.
  */
 import { appState } from './state.js';
 import { initMainCanvas, resizeCanvas, stopAnimation } from './canvas.js';
-import { initUI } from './panels.js';
+import { initPanels } from './panels.js';
 import { initSwingUI } from './swing.js';
 import { initChipUI } from './chip.js';
 import { initPuttUI } from './putt.js';
+import { $ } from './widgets.js';
 
-const INIT = {
-    swing: initSwingUI,
-    chip: initChipUI,
-    putt: () => initPuttUI({ onBack: () => switchMode('swing') })
-};
+const INIT = { swing: initSwingUI, chip: initChipUI, putt: initPuttUI };
 const MODES = Object.keys(INIT);
 
 let ready = false;
 
 export function openPractice(mode = appState.mode) {
     if (!ready) {
-        initUI();
+        initPanels();
         initMainCanvas();
-        for (const m of MODES) {
-            document.getElementById(`tab-${m}`).onclick = () => switchMode(m);
-        }
+        for (const m of MODES) $(`tab-${m}`).onclick = () => switchMode(m);
         ready = true;
     }
     switchMode(mode);
@@ -39,14 +33,12 @@ export function switchMode(mode) {
     appState.mode = mode;
     appState.trajectoryResult = null;
 
-    for (const m of MODES) {
-        document.getElementById(`tab-${m}`).classList.toggle('active', m === mode);
-    }
+    $('practice').dataset.mode = mode;
+    for (const m of MODES) $(`tab-${m}`).setAttribute('aria-current', m === mode);
 
-    const fragment = document.getElementById(`tpl-${mode}`).content.cloneNode(true);
-    document.getElementById('main-metrics').replaceChildren(fragment.querySelector('.metric-container'));
-    document.getElementById('mode-content').replaceChildren(fragment.querySelector('[id$="-content"]'));
-    document.getElementById('main-footer').replaceChildren(fragment.querySelector('.footer-segment'));
+    const fragment = $(`tpl-${mode}`).content.cloneNode(true);
+    $('main-metrics').replaceChildren(fragment.querySelector('[data-part="data"]'));
+    $('main-footer').replaceChildren(fragment.querySelector('[data-part="console"]'));
 
     INIT[mode]();
     resizeCanvas();

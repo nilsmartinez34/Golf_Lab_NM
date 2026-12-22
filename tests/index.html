@@ -20,7 +20,7 @@
         import { results } from './runner.js';
         const start = performance.now();
         const line = (text) => Object.assign(document.createElement('li'), { textContent: text });
-        for (const file of ['physics', 'chipping', 'reference', 'game']) {
+        for (const file of ['physics', 'chipping', 'reference', 'game', 'practice']) {
             try {
                 await import(`./${file}.test.js`);
             } catch (error) {
