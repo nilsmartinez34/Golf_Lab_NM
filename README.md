@@ -18,9 +18,15 @@ Il faut un navigateur récent avec WebGL 2.
 | Viser | glisser sur le décor, ou toucher le plan du trou | flèches gauche et droite |
 | Changer de club | flèches du panneau | flèches haut et bas |
 | Frapper | tirer la balle vers le bas, relâcher quand l'aiguille est au centre | barre d'espace, trois fois |
+| Régler l'attaque et l'effet | faire tourner la balle du panneau, double-clic pour la remettre droite | Maj et flèches |
+| Changer de caméra | bouton Caméra | C |
 | Annuler | ramener la balle | Échap |
 
-Sur la jauge, le repère jaune indique la force pour atteindre le drapeau, sans vent, et sur terrain plat au putting. Au-delà de 100 %, l'erreur de contact est amplifiée. À moins de 3 m du trou, « Donner le putt » compte un coup. L'eau et le hors limites coûtent un coup de pénalité. La partie est conservée dans le navigateur.
+Sur la jauge, le fanion jaune indique la force pour atteindre le drapeau, sans vent, et sur terrain plat au putting. Au-delà de 100 %, l'erreur de contact est amplifiée. L'aiguille est d'autant plus lente que le coup est petit. Hors de la zone jaune, la balle dévie et perd jusqu'à la moitié de son spin et de son effet.
+
+La marque rouge de la balle est l'endroit où le club la prend : elle règle l'angle d'attaque et l'effet. En bas, la balle part plus bas avec beaucoup de backspin : un sand ou un lob wedge plein, joué du fairway, recule alors sur le green. Dans le rough, l'herbe mange le spin.
+
+ À moins de 3 m du trou, « Donner le putt » compte un coup. L'eau et le hors limites coûtent un coup de pénalité. La partie est conservée dans le navigateur.
 
 ## Organisation
 
@@ -42,7 +48,7 @@ Dans `src/game/` :
 
 - **Règles et physique, sans affichage** : `course.js` (les 18 trous), `holeField.js` (relief et natures de sol), `ballSim.js` (rebond, roulement, trou, eau, arbres), `shot.js` (du geste au coup), `round.js` (score et sauvegarde).
 - **Décor** : `world.js`, `terrain.js`, `water.js`, `vegetation.js`, `sky.js`, `props.js`, `shade.js`, `textures.js`, `noise.js`.
-- **Jeu** : `game.js` (déroulement), `swingInput.js`, `cameraRig.js`, `hud.js`, `minimap.js`, `audio.js`.
+- **Jeu** : `game.js` (déroulement), `swingInput.js`, `strikeBall.js` (balle de frappe), `cameraRig.js`, `hud.js`, `minimap.js`, `audio.js`.
 
 Pour modifier un trou ou en ajouter un, tout se passe dans `src/game/course.js`.
 

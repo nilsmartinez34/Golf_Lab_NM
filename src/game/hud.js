@@ -4,15 +4,59 @@
 import { HOLES } from './course.js';
 import { formatDiff } from './round.js';
 import { SURFACES } from './ballSim.js';
-import { MAX_POWER, clubRange } from './shot.js';
+import { DEAD_ZONE, MAX_POWER, attackAngle, clubRange, launchParams, needleToError, spinLoss } from './shot.js';
 
 const $ = (id) => document.getElementById(id);
 const metres = (v) => (v < 10 ? v.toFixed(1).replace('.', ',') : `${Math.round(v)}`);
+
+// Arc du swing, dans les unités du dessin : bas de l'arc au centre, extrémités relevées
+const ARC = { x: 300, y: 72, half: 280, radius: 1100 };
+/** Point de l'arc pour une aiguille de -1 à 1, décalé vers l'extérieur de `out`. */
+function onArc(needle, out = 0) {
+    const angle = Math.asin(needle * ARC.half / ARC.radius);
+    const r = ARC.radius + out;
+    return { x: ARC.x + Math.sin(angle) * r, y: ARC.y - ARC.radius + Math.cos(angle) * r, tilt: -angle * 180 / Math.PI };
+}
+const arcPath = (from, to) => {
+    const a = onArc(from), b = onArc(to);
+    return `M${a.x} ${a.y} A${ARC.radius} ${ARC.radius} 0 0 0 ${b.x} ${b.y}`;
+};
 
 export class Hud {
     constructor() {
         this.messageTimer = 0;
         document.querySelectorAll('[data-close]').forEach((b) => { b.onclick = () => b.closest('dialog').close(); });
+        this.#drawArc();
+        this.#bindMenus();
+    }
+
+    #drawArc() {
+        const edge = 2 / ARC.half; // liseré
+        $('arc-rim').setAttribute('d', arcPath(-1 - edge, 1 + edge));
+        $('arc-track').setAttribute('d', arcPath(-1, 1));
+        $('arc-sweet').setAttribute('d', arcPath(-DEAD_ZONE, DEAD_ZONE));
+        $('arc-ticks').setAttribute('d', [-0.75, -0.5, -0.25, 0.25, 0.5, 0.75].map((n) => {
+            const a = onArc(n, -13), b = onArc(n, -4);
+            return `M${a.x} ${a.y}L${b.x} ${b.y}`;
+        }).join(''));
+        const ball = onArc(0, -27);
+        $('arc-ball').setAttribute('cx', ball.x);
+        $('arc-ball').setAttribute('cy', ball.y);
+    }
+
+    /** Menus Caméra et Options : un seul ouvert, refermé dès qu'on choisit ou qu'on touche ailleurs. */
+    #bindMenus() {
+        const menus = [...document.querySelectorAll('.menu')];
+        const closeAll = (except) => menus.forEach((m) => { if (m !== except) m.open = false; });
+        document.addEventListener('pointerdown', (e) => closeAll(e.target.closest?.('.menu')), true);
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAll(); });
+        for (const menu of menus) {
+            menu.addEventListener('toggle', () => {
+                if (menu.open) closeAll(menu);
+                else if (menu.contains(document.activeElement)) document.activeElement.blur(); // rend la barre d'espace à la frappe
+            });
+            menu.addEventListener('click', (e) => { if (e.target.closest('button')) menu.open = false; });
+        }
     }
 
     setHole(hole) {
@@ -47,9 +91,17 @@ export class Hud {
 
     setShot(shot) {
         document.querySelectorAll('[data-shot]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.shot === shot.type)));
-        $('club-row').hidden = shot.type === 'putt';
+        $('club-row').hidden = $('strike-row').hidden = shot.type === 'putt';
         $('hud-club').textContent = shot.club.label;
         $('hud-club-range').textContent = shot.type === 'putt' ? '' : `${Math.round(clubRange(shot.club, shot.type).carry)} m de portée`;
+    }
+
+    /** Décrit la balle de frappe pour les lecteurs d'écran ; à l'image, elle parle d'elle-même. */
+    setStrike(shot) {
+        const attack = Math.round(attackAngle(shot.club, shot.attack, shot.surface));
+        const spin = Math.round(launchParams(shot).totalSpinRpm / 100) * 100;
+        const shape = Math.abs(shot.shape) < 0.05 ? 'sans effet' : shot.shape > 0 ? 'draw à gauche' : 'fade à droite';
+        $('strike-ball').setAttribute('aria-label', `Balle de frappe : attaque ${attack} degrés, spin ${spin} tours par minute, ${shape}. Flèches pour la tourner.`);
     }
 
     setPlaying(ready, canGimme) {
@@ -63,17 +115,25 @@ export class Hud {
 
     showGauge(input, shot, mark) {
         $('gauge').classList.add('is-on');
-        const { power, needle, shape, phase } = input;
-        $('gauge-fill').style.width = `${power / MAX_POWER * 100}%`;
-        $('gauge-fill').classList.toggle('is-over', power > 1 && shot.type !== 'putt');
-        $('gauge-label').textContent = shot.type === 'putt' ? `${metres(power * shot.scale)} m` : `${Math.round(power * 100)} %`;
+        const { power, needle, phase } = input;
+        const putt = shot.type === 'putt';
+        $('gauge-fill').style.setProperty('--power', `${power / MAX_POWER * 100}%`);
+        $('gauge-title').textContent = putt ? 'Longueur du putt à plat' : power > 1 ? 'Puissance, vous forcez' : 'Puissance';
+        const scale = [0.25, 0.5, 0.75, 1].map((v) => `<span style="left:${v / MAX_POWER * 100}%">${putt ? `${metres(v * shot.scale)} m` : `${v * 100} %`}</span>`).join('');
+        if (scale !== this.scale) $('gauge-scale').innerHTML = this.scale = scale;
+        $('gauge-label').textContent = putt ? `${metres(power * shot.scale)} m` : `${Math.round(power * 100)} %`;
         $('gauge-mark').hidden = mark === null || mark > MAX_POWER;
         if (mark !== null) $('gauge-mark').style.left = `${mark / MAX_POWER * 100}%`;
-        $('gauge-needle').style.left = `${50 + needle * 50}%`;
+        const at = onArc(needle);
+        const loss = spinLoss(needleToError(needle));
+        $('gauge-needle').setAttribute('transform', `translate(${at.x.toFixed(1)} ${at.y.toFixed(1)}) rotate(${at.tilt.toFixed(2)})`);
+        $('gauge-arc').classList.toggle('is-idle', phase === 'power');
+        $('gauge-arc').classList.toggle('is-sweet', phase !== 'power' && loss === 0);
+        $('gauge-ratio').textContent = phase === 'power' ? '' : loss === 0 ? 'Contact parfait' : putt ? '' : `Spin et effet ${Math.round((1 - loss) * 100)} %`;
         $('gauge-hint').textContent = phase === 'power' ? 'Appuyez pour fixer la puissance'
-            : phase === 'accuracy' ? 'Appuyez quand l\'aiguille est au centre'
-                : Math.abs(shape) > 0.05 && shot.type !== 'putt' ? `${shape > 0 ? 'Draw : départ à droite, retour à gauche' : 'Fade : départ à gauche, retour à droite'}`
-                    : 'Relâchez quand l\'aiguille est au centre';
+            : phase === 'accuracy' ? 'Appuyez en bas de l\'arc'
+                : Math.abs(shot.shape) > 0.05 && shot.type !== 'putt' ? `${shot.shape > 0 ? 'Draw : départ à droite, retour à gauche' : 'Fade : départ à gauche, retour à droite'}`
+                    : 'Relâchez en bas de l\'arc';
     }
 
     hideGauge() { $('gauge').classList.remove('is-on'); }

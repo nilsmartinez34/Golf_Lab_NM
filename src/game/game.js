@@ -9,10 +9,12 @@ import { SwingInput } from './swingInput.js';
 import { Minimap } from './minimap.js';
 import { Round } from './round.js';
 import { Hud } from './hud.js';
+import { StrikeBall } from './strikeBall.js';
 import { Sound } from './audio.js';
-import { CLUBS, clubRange, needleToError, powerToPin, previewShot, puttScale, strike, suggest } from './shot.js';
+import { CLUBS, clubRange, needleToError, powerToPin, previewShot, puttScale, spinLoss, strike, suggest } from './shot.js';
 
 const GIMME = 3; // mètres
+const VIEWS = ['address', 'overview', 'green'];
 const $ = (id) => document.getElementById(id);
 /** Laisse l'écran se redessiner ; le délai couvre un onglet masqué. */
 const nextPaint = () => new Promise((done) => {
@@ -39,6 +41,7 @@ export class Game {
             onCancel: () => this.#cancelStroke(),
             onTap: () => this.#tap()
         });
+        this.strikeBall = new StrikeBall(() => this.#strikeChanged(), () => this.phase === 'ready' && !this.input.active);
         this.#bindButtons();
         window.addEventListener('resize', () => this.world.resize());
         this.frame = this.frame.bind(this);
@@ -135,14 +138,19 @@ export class Game {
         Object.assign(this.shot, suggest(this.field, pos, surface), { surface });
         this.shot.scale = puttScale(this.#pinDistance());
         this.shot.aim = this.#defaultAim();
+        this.strikeBall.set(0, 0);
         this.world.vegetation.setFocus(pos.x, pos.z);
         this.hud.setSituation({ distance: this.#pinDistance(), climb: this.field.pin.y - pos.y, surface });
         this.hud.setScore(this.round);
         this.hud.setWind(this.wind, this.shot.aim);
         this.#shotChanged();
         if (snap) return;
+        this.#readyToPlay();
+    }
+
+    #readyToPlay() {
         this.phase = 'ready';
-        this.rig.toAddress();
+        this.#setView('address');
         this.#setAimAids(true);
         this.hud.setPlaying(true, this.#canGimme());
     }
@@ -198,16 +206,24 @@ export class Game {
 
     #shotChanged() {
         this.hud.setShot(this.shot);
+        this.#strikeChanged();
+    }
 
-        this.mark = powerToPin(this.field, this.sim.pos, this.shot);
-        this.shot.power = this.mark ?? 1; // la prévision montre le repère jaune
-        this.dirty = true;
+    #strikeChanged() {
+        const { shape, attack } = this.strikeBall;
+        Object.assign(this.shot, { shape, attack });
+        this.stale = this.dirty = true;
     }
 
     /** Recalcule la trajectoire prévue ; au plus une fois par image. */
     #refreshPreview() {
         this.dirty = false;
         const { field, sim, shot, world } = this;
+        if (this.stale) {
+            this.stale = false;
+            this.mark = powerToPin(field, sim.pos, shot);
+            shot.power = this.mark ?? 1; // la prévision montre le fanion jaune
+        }
         this.hud.setWind(this.wind, shot.aim);
         if (this.putting) {
             const reach = shot.power * shot.scale;
@@ -222,6 +238,7 @@ export class Game {
             this.landing = points.at(-1);
         } else {
             const { points, landing } = previewShot(field, sim.pos, shot);
+            this.hud.setStrike(shot);
             world.preview.setPoints(points);
             world.ring.place(field, landing.x, landing.z, world.camera);
             this.landing = landing;
@@ -245,34 +262,36 @@ export class Game {
         this.hud.setHitLabel(input.phase);
         if (input.phase === 'accuracy') return;
         this.shot.power = Math.max(0.03, input.power);
-        this.shot.shape = this.putting ? 0 : input.shape;
+        if (!this.putting) this.shot.shape = this.strikeBall.bend(input.shape);
         this.dirty = true;
     }
 
     #cancelStroke() {
         this.hud.hideGauge();
         this.hud.setHitLabel('idle');
-        Object.assign(this.shot, { power: this.mark ?? 1, shape: 0 });
-        this.dirty = true;
+        this.#strikeChanged();
+        this.strikeBall.bend(0);
     }
 
     #strike({ power, needle, shape }) {
         const { shot, sim } = this;
         this.hud.hideGauge();
         this.hud.setHitLabel('idle');
-        Object.assign(shot, { power, shape: this.putting ? 0 : shape, error: needleToError(needle) });
+        Object.assign(shot, { power, shape: this.strikeBall.bend(shape), error: needleToError(needle) });
         this.from = { x: sim.pos.x, z: sim.pos.z };
         this.round.addStroke();
         this.world.trail.clear();
         strike(sim, shot, this.wind);
         this.sound.strike(shot.type, power);
-        Object.assign(shot, { shape: 0, error: 0 });
+        const loss = Math.round(spinLoss(shot.error) * 100);
+        if (!loss) this.hud.say('Contact parfait', 1.4);
+        else if (!this.putting) this.hud.say(`Contact décentré : ${loss} % de spin et d'effet en moins`, 1.8);
+        shot.error = 0;
         this.phase = 'moving';
         this.speed = 1;
         this.accumulator = 0;
         this.#setAimAids(false);
         this.hud.setPlaying(false, false);
-        if (needle && Math.abs(needleToError(needle)) < 0.001) this.hud.say('Contact parfait', 1.4);
         if (!this.putting) this.rig.follow(shot.aim);
     }
 
@@ -349,23 +368,20 @@ export class Game {
         if (this.phase === 'intro') this.#endIntro();
         else if (this.phase === 'moving') this.speed = this.speed === 1 ? 4 : 1;
         else if (this.phase === 'done' && this.wait < 10) this.wait = 0;
-        else if (this.rig.mode === 'overview') this.#toggleView();
+        else if (this.rig.mode !== 'address') this.#setView('address');
     }
 
-    #endIntro() {
-        this.phase = 'ready';
-        this.rig.toAddress();
-        this.#setAimAids(true);
-        this.hud.setPlaying(true, this.#canGimme());
-    }
+    #endIntro() { this.#readyToPlay(); }
 
-    #toggleView() {
+    #setView(view) {
         if (this.phase !== 'ready' || this.input.active) return;
-        const over = this.rig.mode !== 'overview';
-        if (over) this.rig.toOverview();
+        if (view === 'overview') this.rig.toOverview();
+        else if (view === 'green') this.rig.toGreen();
         else this.rig.toAddress();
-        $('btn-view').setAttribute('aria-pressed', String(over));
+        document.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === view)));
     }
+
+    #nextView() { this.#setView(VIEWS[(VIEWS.indexOf(this.rig.mode) + 1) % VIEWS.length]); }
 
     // --- Commandes ---
 
@@ -378,7 +394,7 @@ export class Game {
 
     #hit() {
         if (this.phase === 'intro') return this.#endIntro();
-        if (this.rig.mode === 'overview') this.#toggleView();
+        if (this.phase === 'ready' && this.rig.mode !== 'address') this.#setView('address');
         this.input.press();
     }
 
@@ -388,12 +404,11 @@ export class Game {
         $('club-next').onclick = () => this.#changeClub(1);
         $('btn-hit').onclick = () => this.#hit();
         $('btn-gimme').onclick = () => this.#gimme();
-        $('btn-view').onclick = () => this.#toggleView();
+        document.querySelectorAll('[data-view]').forEach((b) => { b.onclick = () => this.#setView(b.dataset.view); });
         $('btn-help').onclick = () => this.hud.showHelp();
         $('btn-card').onclick = () => { if (!this.input.active) this.hud.showCard(this.round, (i) => this.#goTo(i)); };
         const sound = $('btn-sound');
         const showSound = () => {
-            sound.setAttribute('aria-pressed', String(this.sound.enabled));
             sound.textContent = this.sound.enabled ? 'Son activé' : 'Son coupé';
         };
         sound.onclick = () => {
@@ -434,10 +449,12 @@ export class Game {
             if (this.phase === 'ready') this.#hit();
             else this.#tap();
         } else if (e.key === 'Escape') this.input.cancel();
-        else if (e.key === 'ArrowUp') this.#changeClub(-1);
+        else if (e.shiftKey && e.key.startsWith('Arrow')) {
+            if (!this.putting) this.strikeBall.nudge(e.key);
+        } else if (e.key === 'ArrowUp') this.#changeClub(-1);
         else if (e.key === 'ArrowDown') this.#changeClub(1);
         else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') this.keys.add(e.key);
-        else if (e.key === 'v') this.#toggleView();
+        else if (e.key === 'c' && !e.ctrlKey && !e.metaKey) this.#nextView();
         else return;
         e.preventDefault();
     }

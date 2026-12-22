@@ -3,7 +3,7 @@
  * Émet des intentions ; ne connaît ni la balle ni les règles.
  */
 import { clamp } from './noise.js';
-import { MAX_POWER } from './shot.js';
+import { MAX_POWER, needleRate } from './shot.js';
 
 const PULL = 0.3; // part de la hauteur d'écran pour 100 %
 const CANCEL = 0.04;
@@ -29,6 +29,7 @@ export class SwingInput {
         this.shape = 0;
         this.needle = 0;
         this.clock = 0;
+        this.swing = 0;
     }
 
     get active() { return this.phase === 'pull' || this.phase === 'power' || this.phase === 'accuracy'; }
@@ -61,7 +62,8 @@ export class SwingInput {
             const t = (this.clock / 1.6) % 2;
             this.power = (t < 1 ? t : 2 - t) * MAX_POWER;
         } else {
-            this.needle = Math.sin(this.clock * (3.1 + this.power * 1.9)) * (0.45 + 0.55 * Math.min(1, this.power));
+            this.swing += dt * needleRate(this.power);
+            this.needle = Math.sin(this.swing) * (0.45 + 0.55 * Math.min(1, this.power));
         }
         this.hooks.onCharge(this);
     }

@@ -41,6 +41,8 @@ export class CameraRig {
     }
 
     toOverview() { this.mode = 'overview'; }
+    toGreen() { this.mode = 'green'; }
+
     orbit() {
         this.mode = 'orbit';
         this.clock = 0;
@@ -53,6 +55,7 @@ export class CameraRig {
         if (this.mode === 'address') this.#address(sim.pos, aim, putting);
         else if (this.mode === 'follow') stiffness = this.#follow(dt, sim);
         else if (this.mode === 'overview') this.#overview();
+        else if (this.mode === 'green') this.#green(sim.pos);
         else if (this.mode === 'orbit') this.#orbit(dt);
         else if (this.#flyover(dt, sim, aim)) stiffness = 40;
 
@@ -71,10 +74,13 @@ export class CameraRig {
 
     #address(ball, aim, putting) {
         const sin = Math.sin(aim), cos = Math.cos(aim);
-        const back = putting ? 2.9 : 4.4, up = putting ? 1.35 : 1.95, ahead = putting ? 5 : 26;
+        // Téléphone debout : plus de recul et regard plus bas, pour garder la balle au-dessus du panneau
+        const tall = this.camera.aspect < 0.7;
+        const back = putting ? 2.9 : tall ? 6.2 : 4.4, up = putting ? 1.35 : 1.95, ahead = putting ? 5 : 26;
         this.wantEye.set(ball.x - sin * back, ball.y + up, ball.z + cos * back);
         const x = ball.x + sin * ahead, z = ball.z - cos * ahead;
-        this.wantLook.set(x, putting ? this.field.heightAt(x, z) + 0.1 : ball.y + 0.5, z);
+        const dip = tall ? (back + ahead) * 0.13 : 0;
+        this.wantLook.set(x, (putting ? this.field.heightAt(x, z) + 0.1 : ball.y + 0.5) - dip, z);
     }
 
     #follow(dt, sim) {
@@ -103,6 +109,16 @@ export class CameraRig {
         const span = field.length / this.camera.aspect;
         this.wantEye.set(field.line.x(0), Math.max(70, Math.min(170, span * 0.5 + field.length * 0.24)), field.length * 0.12 + 16);
         this.wantLook.set(midX, 0, midZ * 1.3);
+    }
+
+    /** Devant le green, dans l'axe du coup : pour choisir où faire tomber la balle. */
+    #green(ball) {
+        const { pin } = this.field;
+        const dx = ball.x - pin.x, dz = ball.z - pin.z;
+        const distance = Math.hypot(dx, dz) || 1;
+        const back = clamp(distance * 0.7, 5, 26);
+        this.wantEye.set(pin.x + dx / distance * back, pin.y + 1.5 + back * 0.38, pin.z + dz / distance * back);
+        this.wantLook.set(pin.x, pin.y, pin.z);
     }
 
     #orbit(dt) {

@@ -5,7 +5,7 @@ import { COURSE_PAR, HOLES } from '../src/game/course.js';
 import { HoleField } from '../src/game/holeField.js';
 import { BallSim, runShot } from '../src/game/ballSim.js';
 import { Round, scoreName } from '../src/game/round.js';
-import { CLUBS, needleToError, powerToPin, puttScale, strike, suggest } from '../src/game/shot.js';
+import { CLUBS, DEAD_ZONE, attackAngle, launchParams, needleRate, needleToError, powerToPin, puttScale, strike, suggest } from '../src/game/shot.js';
 import { describe, test, expect } from './runner.js';
 
 const memory = () => {
@@ -100,7 +100,84 @@ describe('Balle', () => {
     });
 });
 
+/** Green plat, ou en pente régulière : positif = descend vers le joueur. */
+function greenRamp(slope) {
+    const field = flatField('green');
+    field.heightAt = (x, z) => -z * slope;
+    field.gradientAt = () => ({ x: 0, z: -slope });
+    return field;
+}
+/** Joue un coup vers -z ; release = avance (positif) ou recul (négatif) après la première chute. */
+function play(field, key, options = {}) {
+    const sim = new BallSim(field);
+    sim.place(0, 0);
+    strike(sim, { type: 'full', club: CLUBS.find((c) => c.key === key), power: 1, aim: 0, surface: 'fairway', ...options }, null);
+    let landX = null;
+    const r = runShot(sim, (s) => { if (landX === null && s.bounces > 0) landX = s.pos.x; });
+    return { ...r, x: sim.pos.x, landX, release: -sim.pos.z - r.carry };
+}
+
+describe('Spin', () => {
+    const flat = greenRamp(0);
+    test('sans réglage, les roulements restent ceux d\'avant', () => {
+        // Mesurés avec l'ancien rebond, avant le bilan de rotation
+        const before = { Dr: 13.4, '3W': 9.1, '4i': 6.5, '5i': 5.5, '6i': 4.7, '7i': 3.9, '8i': 3, '9i': 2.2, PW: 1.5, SW: 0.3, LW: -0.1 };
+        for (const [key, release] of Object.entries(before)) expect(Math.abs(play(flat, key).release - release)).toBeLessThan(1);
+        const fairway = flatField('fairway');
+        for (const [key, release] of [['Dr', 21.4], ['7i', 7.6], ['PW', 3.8]]) expect(Math.abs(play(fairway, key).release - release)).toBeLessThan(1);
+    });
+    test('frappe descendante : plus de spin, départ plus bas', () => {
+        const club = CLUBS.find((c) => c.key === 'SW');
+        const neutral = launchParams({ type: 'full', club, power: 1 }), down = launchParams({ type: 'full', club, power: 1, attack: -1 });
+        expect(down.totalSpinRpm).toBeGreaterThan(neutral.totalSpinRpm * 1.25);
+        expect(down.launchAngleDeg).toBeLessThan(neutral.launchAngleDeg - 2);
+        expect(attackAngle(club, -1, 'fairway')).toBe(-13);
+    });
+    test('un wedge plein et descendant recule sur le green, davantage en pente', () => {
+        for (const key of ['SW', 'LW']) {
+            const back = play(flat, key, { attack: -1 }).release;
+            expect(back).toBeLessThan(-1);
+            expect(back).toBeGreaterThan(-6);
+            expect(play(greenRamp(0.03), key, { attack: -1 }).release).toBeLessThan(back);
+        }
+    });
+    test('pas de recul avec un fer long, un petit coup ou depuis le rough', () => {
+        expect(play(flat, '7i', { attack: -1 }).release).toBeGreaterThan(0.5);
+        expect(play(flat, 'SW', { attack: -1, power: 0.5 }).release).toBeGreaterThan(0);
+        expect(play(flat, 'SW', { attack: -1, surface: 'rough' }).release).toBeGreaterThan(-0.2);
+    });
+    test('l\'effet courbe la balle et la fait sauter du même côté', () => {
+        for (const key of ['7i', 'PW']) {
+            const draw = play(flat, key, { shape: 1 }), fade = play(flat, key, { shape: -1 });
+            expect(draw.x).toBeLessThan(draw.landX - 0.5);
+            expect(fade.x).toBeGreaterThan(fade.landX + 0.5);
+            expect(draw.x).toBeLessThan(-1);
+            expect(fade.x).toBeGreaterThan(1);
+        }
+    });
+    test('la balle finit toujours par s\'arrêter, même en pente', () => {
+        for (const slope of [-0.06, 0, 0.06]) for (const attack of [-1, 1]) expect(play(greenRamp(slope), 'LW', { attack }).state).toBe('rest');
+    });
+});
+
 describe('Coup', () => {
+    test('un contact décentré perd du spin et de l\'effet, jamais dans la zone jaune', () => {
+        const club = CLUBS.find((c) => c.key === 'SW');
+        const at = (needle) => launchParams({ type: 'full', club, power: 1, attack: -1, shape: 0.5, error: needleToError(needle) });
+        expect(at(DEAD_ZONE * 0.9).totalSpinRpm).toBe(at(0).totalSpinRpm);
+        expect(at(0.5).totalSpinRpm).toBeLessThan(at(0.2).totalSpinRpm);
+        expect(at(-1).totalSpinRpm / at(0).totalSpinRpm).toBeLessThan(0.55);
+        const curve = (needle) => play(greenRamp(0), 'SW', { attack: -1, error: needleToError(needle) }).release;
+        expect(curve(0.7)).toBeGreaterThan(curve(0) + 0.8);
+        // L'effet voulu fond des deux côtés : la moyenne des deux erreurs opposées le montre
+        const tilt = (n) => (at(n).spinAxisTiltDeg + at(-n).spinAxisTiltDeg) / 2;
+        expect(Math.abs(tilt(1))).toBeLessThan(Math.abs(tilt(0)) * 0.55);
+    });
+    test('l\'aiguille ralentit quand la puissance baisse', () => {
+        expect(needleRate(0.3)).toBeLessThan(needleRate(1) * 0.55);
+        expect(needleRate(1)).toBeLessThan(5);
+        expect(needleToError(DEAD_ZONE)).toBe(0);
+    });
     test('le centre de l\'aiguille est toléré', () => {
         expect(Math.abs(needleToError(0.05))).toBe(0);
         expect(needleToError(1)).toBe(1);

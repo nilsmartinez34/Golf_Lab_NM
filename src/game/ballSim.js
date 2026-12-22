@@ -13,23 +13,25 @@ export const BALL_R = CONSTANTS.BALL_RADIUS;
 export const STEP = 0.01;
 export const CUP_R = 0.054;
 const PIN_HEIGHT = 2.2;
+const SKID = 0.35; // frottement d'une balle qui glisse encore sur l'herbe rase
 
 /**
  * roll   : résistance au roulement (0,131 sur green = stimp 10 du moteur de putting)
  * bounce : facteur de restitution, grip : frottement au rebond, soft : enfoncement du sol
+ * plough : part de l'avance perdue à labourer le gazon, à chaque impact
  * speed/spin/spray : effet du lie sur le coup suivant
  */
 export const SURFACES = {
-    tee: { label: 'Départ', roll: 0.3, bounce: 0.95, grip: 0.4, soft: 0.45, speed: 1, spin: 1, spray: 0.9 },
-    fairway: { label: 'Fairway', roll: 0.3, bounce: 0.95, grip: 0.4, soft: 0.45, speed: 1, spin: 1, spray: 1 },
-    semi: { label: 'Semi-rough', roll: 0.42, bounce: 0.75, grip: 0.45, soft: 0.6, speed: 0.95, spin: 0.85, spray: 1.2 },
-    rough: { label: 'Rough', roll: 0.75, bounce: 0.5, grip: 0.55, soft: 0.8, speed: 0.87, spin: 0.65, spray: 1.5 },
-    deep: { label: 'Rough épais', roll: 1.1, bounce: 0.35, grip: 0.65, soft: 0.9, speed: 0.76, spin: 0.5, spray: 1.9 },
-    bunker: { label: 'Bunker', roll: 1.9, bounce: 0.15, grip: 0.8, soft: 1, speed: 0.78, spin: 0.9, spray: 1.6 },
-    fringe: { label: 'Avant-green', roll: 0.17, bounce: 0.85, grip: 0.42, soft: 0.7, speed: 1, spin: 1, spray: 1 },
-    green: { label: 'Green', roll: 0.131, bounce: 0.8, grip: 0.45, soft: 0.85, speed: 1, spin: 1, spray: 1 },
-    water: { label: 'Eau', roll: 3, bounce: 0, grip: 1, soft: 1, speed: 1, spin: 1, spray: 1 },
-    out: { label: 'Hors limites', roll: 1.1, bounce: 0.35, grip: 0.65, soft: 0.9, speed: 1, spin: 1, spray: 1 }
+    tee: { label: 'Départ', roll: 0.3, bounce: 0.95, grip: 0.4, soft: 0.45, plough: 0.18, speed: 1, spin: 1, spray: 0.9 },
+    fairway: { label: 'Fairway', roll: 0.3, bounce: 0.95, grip: 0.4, soft: 0.45, plough: 0.18, speed: 1, spin: 1, spray: 1 },
+    semi: { label: 'Semi-rough', roll: 0.42, bounce: 0.75, grip: 0.45, soft: 0.6, plough: 0.3, speed: 0.95, spin: 0.85, spray: 1.2 },
+    rough: { label: 'Rough', roll: 0.75, bounce: 0.5, grip: 0.55, soft: 0.8, plough: 0.3, speed: 0.87, spin: 0.65, spray: 1.5 },
+    deep: { label: 'Rough épais', roll: 1.1, bounce: 0.35, grip: 0.65, soft: 0.9, plough: 0.3, speed: 0.76, spin: 0.5, spray: 1.9 },
+    bunker: { label: 'Bunker', roll: 1.9, bounce: 0.15, grip: 0.8, soft: 1, plough: 0.3, speed: 0.78, spin: 0.9, spray: 1.6 },
+    fringe: { label: 'Avant-green', roll: 0.17, bounce: 0.85, grip: 0.42, soft: 0.7, plough: 0.2, speed: 1, spin: 1, spray: 1 },
+    green: { label: 'Green', roll: 0.131, bounce: 0.8, grip: 0.45, soft: 0.85, plough: 0.2, speed: 1, spin: 1, spray: 1 },
+    water: { label: 'Eau', roll: 3, bounce: 0, grip: 1, soft: 1, plough: 0.3, speed: 1, spin: 1, spray: 1 },
+    out: { label: 'Hors limites', roll: 1.1, bounce: 0.35, grip: 0.65, soft: 0.9, plough: 0.3, speed: 1, spin: 1, spray: 1 }
 };
 
 /** Restitution d'une balle sur gazon selon la vitesse d'impact normale (modèle de Penner). */
@@ -66,6 +68,15 @@ export class BallSim {
         this.aim = aim;
         this.#begin('flight');
         this.#syncFromFlight();
+
+        // Vitesse du dessous de la balle due à sa rotation. L'axe est perpendiculaire au départ :
+        // incliné, il a une composante vers l'avant, qui fait sauter la balle du côté de son effet.
+        const rad = Math.PI / 180;
+        const speed = BALL_R * this.flight.spinRate, tilt = params.spinAxisTiltDeg * rad;
+        const back = speed * Math.cos(tilt), side = -speed * Math.sin(tilt) * Math.sin(params.launchAngleDeg * rad);
+        const heading = aim + params.launchDirectionDeg * rad;
+        const s = Math.sin(heading), c = Math.cos(heading);
+        this.spin = { x: s * back + c * side, z: -c * back + s * side };
     }
 
     /** Putt : vitesse initiale donnant `distance` mètres sur green plat. */
@@ -74,6 +85,15 @@ export class BallSim {
         this.aim = aim;
         this.#begin('roll');
         this.vel = { x: Math.sin(aim) * v, y: 0, z: -Math.cos(aim) * v };
+        this.#rollFreely();
+    }
+
+    /** Roulement sans glissement : le dessous de la balle est immobile sur l'herbe. */
+    #rollFreely() { this.spin = { x: -this.vel.x, z: -this.vel.z }; }
+
+    #scaleSpin(k) {
+        this.spin.x *= k;
+        this.spin.z *= k;
     }
 
     #begin(state) {
@@ -102,7 +122,7 @@ export class BallSim {
     }
 
     /** Relance un vol moteur depuis la position et la vitesse courantes (rebond, arbre). */
-    #restartFlight(backspin) {
+    #restartFlight() {
         const { x, y, z } = this.vel;
         const horizontal = Math.hypot(x, z);
         this.aim = horizontal > 1e-4 ? Math.atan2(x, -z) : this.aim;
@@ -111,7 +131,8 @@ export class BallSim {
         f.pos.x = f.pos.y = f.pos.z = 0;
         // Le vent est figé dans l'ancien repère : négligeable à ces hauteurs de rebond
         f.vel = { x: horizontal, y: 0, z: y };
-        f.spinRate = backspin;
+        // Seul le backspin restant porte la balle
+        f.spinRate = Math.max(0, this.spin.x * Math.sin(this.aim) - this.spin.z * Math.cos(this.aim)) / BALL_R;
     }
 
     /** Avance d'un pas fixe. */
@@ -125,6 +146,7 @@ export class BallSim {
     #stepFlight() {
         const { field, pos } = this;
         this.flight.step(STEP);
+        this.#scaleSpin(1 - 0.04 * STEP); // même perte que dans le moteur
         this.#syncFromFlight();
         const ground = field.heightAt(pos.x, pos.z);
         this.apex = Math.max(this.apex, pos.y - this.start.y);
@@ -176,16 +198,26 @@ export class BallSim {
         }
         const impact = Math.max(0, -vn);
 
-        // Frottement : tend vers la vitesse de roulement compte tenu du backspin
-        const gripped = (5 * vt - 2 * BALL_R * this.flight.spinRate) / 7;
-        const vtAfter = Math.max(gripped, vt - s.grip * 1.4 * impact - 0.12 * vt);
-        const k = vt > 1e-6 ? vtAfter / vt : 0;
+        // Frottement contre le glissement du point de contact (avance + rotation). Il s'arrête
+        // quand la balle roule (2/7 du glissement, sphère pleine) ou quand le sol n'accroche plus.
+        // Ce que la vitesse perd, la rotation le perd aussi : avec assez de backspin, la balle recule.
+        const flat = Math.hypot(t.x, t.z);
+        const fx = flat > 1e-6 ? t.x / flat : Math.sin(this.aim), fz = flat > 1e-6 ? t.z / flat : -Math.cos(this.aim);
+        const back = this.spin.x * fx + this.spin.z * fz, side = this.spin.z * fx - this.spin.x * fz;
+        const kept = vt * (1 - s.plough);
+        const slide = Math.hypot(kept + back, side) || 1;
+        const bite = Math.min(slide * 2 / 7, s.grip * 1.4 * impact);
+        const lostF = bite * (kept + back) / slide, lostS = bite * side / slide;
+        const along = vt > 1e-6 ? { x: t.x / vt, y: t.y / vt, z: t.z / vt } : { x: fx, y: 0, z: fz };
+        const forward = kept - lostF;
+        const spinF = back - 2.5 * lostF, spinS = side - 2.5 * lostS;
+        this.spin = { x: fx * spinF - fz * spinS, z: fz * spinF + fx * spinS };
+
         const e = turfRestitution(impact) * s.bounce;
         const up = e * impact;
-
-        vel.x = t.x * k + n.x * up;
-        vel.y = t.y * k + n.y * up;
-        vel.z = t.z * k + n.z * up;
+        vel.x = along.x * forward + fz * lostS + n.x * up;
+        vel.y = along.y * forward + n.y * up;
+        vel.z = along.z * forward - fx * lostS + n.z * up;
         this.#emit(this.bounces === 0 ? 'land' : 'bounce', { surface, impact });
         this.bounces++;
 
@@ -193,7 +225,7 @@ export class BallSim {
             this.state = 'roll';
             vel.y = 0;
         } else {
-            this.#restartFlight(vtAfter < 0 ? 0 : this.flight.spinRate * 0.35);
+            this.#restartFlight();
             pos.y = ground + 1e-3;
             this.origin.y = pos.y;
         }
@@ -218,9 +250,11 @@ export class BallSim {
         const slope = Math.hypot(g.x, g.z);
 
         if (this.#cup(speed)) return;
-        if (speed < 0.04 && slope < roll * 1.05) return this.#settle();
+        const skidding = roll < SKID && this.#skid(); // herbe haute et sable absorbent la rotation
+        if (!skidding && speed < 0.04 && slope < roll * 1.05) return this.#settle();
 
-        const friction = Math.min(roll * G, speed / STEP);
+        // Pendant le glissement, c'est le frottement de #skid qui agit
+        const friction = skidding ? 0 : Math.min(roll * G, speed / STEP);
         const ux = speed > 1e-6 ? vel.x / speed : 0, uz = speed > 1e-6 ? vel.z / speed : 0;
         const cos2 = 1 / (1 + slope * slope);
         vel.x += (-ux * friction - g.x * G * cos2) * STEP;
@@ -228,6 +262,25 @@ export class BallSim {
         pos.x += vel.x * STEP;
         pos.z += vel.z * STEP;
         pos.y = field.heightAt(pos.x, pos.z);
+        if (!skidding) this.#rollFreely();
+    }
+
+    /**
+     * Balle au sol qui tourne encore à l'envers : l'herbe la freine, puis la tire en arrière.
+     * @returns false quand elle roule sans glisser
+     */
+    #skid() {
+        const { vel, spin } = this;
+        const x = vel.x + spin.x, z = vel.z + spin.z;
+        const slide = Math.hypot(x, z);
+        if (slide < 1e-3) return false;
+        const last = slide * 2 / 7 <= SKID * G * STEP;
+        const grip = last ? 2 / 7 : SKID * G * STEP / slide;
+        vel.x -= x * grip;
+        vel.z -= z * grip;
+        spin.x -= 2.5 * x * grip;
+        spin.z -= 2.5 * z * grip;
+        return !last;
     }
 
     #pinDistance() {
@@ -273,7 +326,8 @@ export class BallSim {
         this.vel.x *= -0.18;
         this.vel.z *= -0.18;
         this.vel.y *= 0.4;
-        this.#restartFlight(0);
+        this.#scaleSpin(0);
+        this.#restartFlight();
         this.#emit('pin');
     }
 
@@ -294,7 +348,8 @@ export class BallSim {
                 if (vn < 0) {
                     this.vel.x = (this.vel.x - 1.4 * vn * nx) * 0.45;
                     this.vel.z = (this.vel.z - 1.4 * vn * nz) * 0.45;
-                    this.#restartFlight(0);
+                    this.#scaleSpin(0);
+                    this.#restartFlight();
                     this.#emit('trunk');
                 }
                 return;
@@ -315,7 +370,8 @@ export class BallSim {
                     this.vel.x = x * c - z * s;
                     this.vel.z = x * s + z * c;
                     this.vel.y *= keep;
-                    this.#restartFlight(this.flight.spinRate * 0.3);
+                    this.#scaleSpin(0.3);
+                    this.#restartFlight();
                 }
                 return;
             }

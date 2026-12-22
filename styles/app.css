@@ -94,12 +94,7 @@ body:not([data-screen="practice"]) #practice {
     padding: .45rem .7rem;
 }
 
-.btn[aria-pressed="true"]#btn-view {
-    background: var(--white);
-    color: var(--ink);
-}
-
-:where(.btn, #game button, .sheet button, .home button):focus-visible {
+:where(.btn, #game button, #game summary, .sheet button, .home button):focus-visible {
     outline: 3px solid var(--tee);
     outline-offset: 2px;
 }
@@ -149,6 +144,7 @@ body:not([data-screen="practice"]) #practice {
 }
 
 .game button,
+.game summary,
 .game #minimap {
     pointer-events: auto;
 }
@@ -265,6 +261,61 @@ body:not([data-screen="practice"]) #practice {
     gap: .4rem;
 }
 
+.menu {
+    position: relative;
+}
+
+.menu summary {
+    list-style: none;
+    user-select: none;
+}
+
+.menu summary::-webkit-details-marker {
+    display: none;
+}
+
+.menu[open] summary {
+    background: var(--white);
+    color: var(--ink);
+}
+
+.menu-list {
+    position: absolute;
+    z-index: 2;
+    top: calc(100% + .35rem);
+    right: 0;
+    display: grid;
+    min-width: 12rem;
+    padding: .3rem;
+    background: var(--enamel);
+    border-radius: 6px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, .35);
+}
+
+.menu-list button {
+    padding: .65rem .8rem;
+    font: 500 1rem/1.2 var(--sign);
+    color: var(--white);
+    text-align: left;
+    background: none;
+    border: 0;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.menu-list button:hover {
+    background: rgba(255, 255, 255, .12);
+}
+
+.menu-list [data-view][aria-pressed="true"] {
+    box-shadow: inset 4px 0 0 var(--tee);
+}
+
+/* La caméra suit la balle toute seule pendant le coup */
+.is-moving #menu-camera {
+    visibility: hidden;
+}
+
 #minimap {
     position: absolute;
     left: 1rem;
@@ -304,7 +355,7 @@ body:not([data-screen="practice"]) #practice {
     left: 16.5rem;
     right: 20rem;
     bottom: 1.4rem;
-    max-width: 34rem;
+    max-width: 40rem;
     margin-inline: auto;
     opacity: 0;
 }
@@ -313,76 +364,149 @@ body:not([data-screen="practice"]) #practice {
     opacity: 1;
 }
 
-.gauge-power,
-.gauge-needle {
-    position: relative;
-    background: rgba(6, 28, 20, .8);
-    border-radius: 4px;
+/* Une plaque émaillée : la puissance en biseau gradué, puis l'arc du swing */
+.gauge {
+    padding: .7rem 1.1rem .8rem;
+    background: var(--plate);
+    border-radius: 6px;
+}
+
+.gauge-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    line-height: 1;
+}
+
+.gauge-head strong {
+    font-size: 2.1rem;
+    font-stretch: 80%;
+    font-variant-numeric: tabular-nums;
 }
 
 .gauge-power {
-    height: 1.7rem;
-    /* 100 % est à 10/11 de la course ; au-delà, on force */
-    background: linear-gradient(to right, rgba(6, 28, 20, .8) 90.9%, rgba(226, 67, 42, .6) 90.9%);
+    position: relative;
+    margin-top: .95rem;
 }
 
-.gauge-power i {
+/* 100 % est à 10/11 de la course ; au-delà, on force */
+.power-track {
+    position: relative;
+    height: 2rem;
+    background: linear-gradient(to right, rgba(255, 255, 255, .14) 90.9%, rgba(226, 67, 42, .55) 90.9%);
+    clip-path: polygon(0 72%, 100% 0, 100% 100%, 0 100%);
+}
+
+.power-track i {
     position: absolute;
-    inset: 0 auto 0 0;
+    inset: 0;
+    background: linear-gradient(to right, #fdf3cf, var(--tee) 75%, #f08a2c 90.9%, var(--flag) 90.9%);
+    clip-path: inset(0 calc(100% - var(--power, 0%)) 0 0);
+}
+
+/* une graduation tous les 10 % */
+.power-track::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(to right, transparent 0 calc(100% / 11 - 2px), var(--enamel) 0 calc(100% / 11));
+}
+
+/* Fanion : la force qui amène la balle au drapeau */
+.gauge-mark {
+    position: absolute;
+    top: -.8rem;
+    bottom: 1.25rem;
+    width: 3px;
+    margin-left: -1.5px;
     background: var(--white);
-    border-radius: 4px 0 0 4px;
-}
-
-.gauge-power i.is-over {
-    background: var(--flag);
-}
-
-.gauge-power b {
-    position: absolute;
-    top: -.45rem;
-    bottom: -.2rem;
-    width: 4px;
-    margin-left: -2px;
-    background: var(--tee);
     box-shadow: 0 0 0 1px var(--ink);
 }
 
-.gauge-power span {
+.gauge-mark::after {
+    content: '';
     position: absolute;
-    right: 0;
-    bottom: calc(100% + .5rem);
-    font-size: 1.5rem;
-    font-weight: 700;
+    top: 0;
+    left: 3px;
+    width: 1.05rem;
+    height: .8rem;
+    background: var(--tee);
+    clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
+.gauge-scale {
+    position: relative;
+    height: 1.25rem;
+    font-size: .82rem;
+    line-height: 1.5;
+    color: var(--muted);
     font-variant-numeric: tabular-nums;
-    text-shadow: 0 1px 6px rgba(0, 0, 0, .7);
 }
 
-.gauge-needle {
-    height: 1.1rem;
-    margin-top: .4rem;
-}
-
-.gauge-needle i {
+.gauge-scale span {
     position: absolute;
-    inset: 0 45.5%;
-    background: var(--tee);
+    translate: -50% 0;
+    white-space: nowrap;
 }
 
-.gauge-needle b {
-    position: absolute;
-    top: -.2rem;
-    bottom: -.2rem;
-    width: 5px;
-    margin-left: -2.5px;
-    background: var(--white);
-    box-shadow: 0 0 0 1px var(--ink);
+.gauge-arc {
+    display: block;
+    width: 100%;
+    overflow: visible;
+    transition: opacity .2s;
+}
+
+.gauge-arc.is-idle {
+    opacity: .35;
+}
+
+.gauge-arc path {
+    fill: none;
+    stroke-width: 26;
+}
+
+.gauge-arc .rim {
+    stroke: rgba(255, 255, 255, .22);
+    stroke-width: 30;
+}
+
+.gauge-arc .sweet {
+    stroke: var(--tee);
+}
+
+.gauge-arc .ticks {
+    stroke: rgba(255, 255, 255, .55);
+    stroke-width: 2;
+}
+
+.gauge-arc .club {
+    fill: var(--white);
+    stroke: var(--ink);
+    stroke-width: 2;
+}
+
+.gauge-arc .target {
+    fill: var(--white);
+}
+
+.gauge-arc.is-sweet .club {
+    fill: #fff1b0;
+}
+
+.gauge-foot {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    line-height: 1.3;
+}
+
+.gauge-foot strong {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
 }
 
 .gauge-hint {
-    display: block;
-    margin-top: .5rem;
-    text-align: center;
-    text-shadow: 0 1px 5px #000;
+    color: var(--muted);
 }
 
 /* --- Choix du coup --- */
@@ -461,6 +585,35 @@ body:not([data-screen="practice"]) #practice {
     padding: .5rem 0;
     font-size: 1.3rem;
     background: transparent;
+}
+
+/* Balle de frappe, vue de derrière : elle tourne sous le doigt */
+.strike {
+    display: grid;
+    place-items: center;
+    padding-block: .2rem;
+}
+
+.shot-panel .strike-ball {
+    width: 8.5rem;
+    height: 8.5rem;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    box-shadow: 0 .5rem 1.1rem rgba(0, 0, 0, .4);
+    cursor: grab;
+    touch-action: none;
+}
+
+.shot-panel .strike-ball:active {
+    cursor: grabbing;
+}
+
+.strike-ball canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
 }
 
 .shot-panel .btn-main {
@@ -663,11 +816,64 @@ body:not([data-screen="practice"]) #practice {
         gap: .4rem;
     }
 
+    .shot-panel .strike-ball {
+        width: 6.6rem;
+        height: 6.6rem;
+    }
+
+    /* La jauge prend la place du plan, à gauche du panneau */
     .gauge {
-        bottom: auto;
-        top: 38%;
-        left: 1rem;
-        right: 1rem;
+        left: .5rem;
+        right: calc(min(15rem, 58vw) + 1rem);
+        bottom: .5rem;
+    }
+
+    #game:has(.gauge.is-on) #minimap {
+        visibility: hidden;
+    }
+}
+
+/* Téléphones, debout ou couchés : la balle à gauche du panneau, les choix à droite */
+@media (max-width: 560px), (max-height: 480px) {
+    .shot-panel {
+        grid-template-columns: auto 1fr;
+        column-gap: .9rem;
+    }
+
+    .strike {
+        grid-area: 1 / 1 / 4 / 2;
+    }
+
+    .shot-panel > .lie,
+    .shot-panel > .shot-types,
+    .shot-panel > .club {
+        grid-column: 2;
+    }
+
+    .shot-panel:has(.strike[hidden]) > *,
+    .shot-panel > .btn {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (min-width: 561px) and (max-height: 480px) {
+    .shot-panel {
+        width: 22rem;
+        right: .5rem;
+        bottom: .5rem;
+        padding: .6rem;
+        gap: .3rem .9rem;
+    }
+
+    .shot-panel .strike-ball {
+        width: 6.2rem;
+        height: 6.2rem;
+    }
+
+    .gauge {
+        left: .5rem;
+        right: 23rem;
+        bottom: .5rem;
     }
 }
 
@@ -703,8 +909,44 @@ body:not([data-screen="practice"]) #practice {
         font-size: 1rem;
     }
 
+    /* Le bouton est à gauche de l'écran : son menu s'ouvre vers la droite */
+    #menu-camera .menu-list {
+        left: 0;
+        right: auto;
+    }
+
     .gauge {
-        top: 44%;
+        top: 27%;
+        bottom: auto;
+        right: .5rem;
+        padding: .6rem .8rem;
+    }
+
+    .gauge-foot {
+        font-size: .88rem;
+    }
+
+    .shot-panel {
+        left: .5rem;
+        width: auto;
+    }
+
+    #game:has(.gauge.is-on) .hud-message {
+        visibility: hidden;
+    }
+
+    .club span span {
+        font-size: .8rem;
+    }
+
+    .club {
+        grid-template-columns: 2.1rem 1fr 2.1rem;
+        font-size: .92rem;
+    }
+
+    #minimap {
+        bottom: 14.2rem;
+        height: 20vh;
     }
 }
 

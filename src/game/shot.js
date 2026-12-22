@@ -12,7 +12,9 @@ export const CLUBS = Object.keys(GOLF_BAG).filter((key) => key !== 'Put').map((k
 
 export const MAX_POWER = 1.1;
 const CHIP_SPEED = 30; // mph à 100 %
-const DEAD_ZONE = 0.09;
+export const DEAD_ZONE = 0.13;
+const STEEPER = 7; // degrés d'attaque en plus, point de frappe tout en bas
+const SHALLOWER = { tee: 5, ground: 2.5 }; // tout en haut ; au sol, l'herbe limite
 const NEUTRAL = { altitude: 0, temp: 20 };
 
 /** Position de l'aiguille (-1 à 1) vers une erreur de contact ; le centre est toléré. */
@@ -21,23 +23,39 @@ export function needleToError(needle) {
     return Math.sign(needle) * size;
 }
 
+/** Part du spin et de l'effet perdue par un contact décentré : 0 dans la zone parfaite, jusqu'à la moitié. */
+export const spinLoss = (error) => 0.5 * Math.min(1, Math.abs(error));
+
 /**
  * Paramètres de lancement d'un coup levé.
  * @param shape -1 (fade, vers la droite) à 1 (draw, vers la gauche)
+ * @param attack -1 (frappe très descendante, backspin) à 1 (remontante, balle haute qui roule)
  */
-export function launchParams({ type, club, power, error = 0, shape = 0, surface = 'fairway' }) {
+export function launchParams({ type, club, power, error = 0, shape = 0, attack = 0, surface = 'fairway' }) {
     const lie = SURFACES[surface];
     const spec = club.spec;
+    const clean = 1 - spinLoss(error);
     const overswing = power > 1 ? 1 + (power - 1) * 6 : 1;
     const speed = type === 'chip' ? CHIP_SPEED * power : spec.standardSpeedMph * power;
     return PhysicsEngine.calculateLaunchParams({
         clubSpeedMph: speed * lie.speed,
-        powerFactor: lie.spin,
-        efficiency: type === 'chip' ? 1 : spec.efficiency,
-        clubFaceAngle: shape * 3 + error * 5 * lie.spray * overswing,
-        pathDeviationDeg: shape * 6
-    }, spec);
+        // Le moteur donne déjà plus de spin loft en descendant ; s'y ajoute un contact plus franc
+        powerFactor: lie.spin * clean * (1 + 0.3 * Math.max(0, -attack)),
+        // La balle prise loin du centre part un peu moins vite
+        efficiency: (type === 'chip' ? 1 : spec.efficiency) * (1 - 0.03 * attack * attack),
+        clubFaceAngle: shape * clean * 6 + error * 5 * lie.spray * overswing,
+        pathDeviationDeg: shape * clean * 13
+    }, spec, attackAngle(club, attack, surface));
 }
+
+/** Angle d'attaque du club, en degrés ; négatif = descendant. */
+export function attackAngle(club, attack, surface) {
+    const range = attack < 0 ? STEEPER : surface === 'tee' ? SHALLOWER.tee : SHALLOWER.ground;
+    return club.spec.attackAngle + attack * range;
+}
+
+/** Pulsation de l'aiguille, en rad/s : un petit coup laisse bien plus de temps qu'un plein coup. */
+export const needleRate = (power) => 1.3 + 3.3 * Math.max(0, power);
 
 /** Échelle de la jauge de putting, en mètres : un peu plus que la distance au trou. */
 export const puttScale = (distance) => Math.max(4, Math.ceil(distance * 1.7));
@@ -96,7 +114,7 @@ export function powerToPin(field, from, shot) {
     const dx = field.pin.x - from.x, dz = field.pin.z - from.z;
     const distance = Math.hypot(dx, dz);
     if (shot.type === 'putt') return distance / shot.scale;
-    const straight = { ...shot, aim: Math.atan2(dx, -dz), error: 0, shape: 0 };
+    const straight = { ...shot, aim: Math.atan2(dx, -dz), error: 0 };
     const reach = (power) => previewShot(field, from, { ...straight, power }).summary.total;
     if (reach(MAX_POWER) < distance) return null;
     let low = 0.05, high = MAX_POWER;

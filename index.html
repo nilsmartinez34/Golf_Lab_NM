@@ -55,11 +55,23 @@
         </div>
 
         <div class="menu-row">
-            <button type="button" class="btn btn-small" id="btn-card">Carte</button>
-            <button type="button" class="btn btn-small" id="btn-view" aria-pressed="false">Vue du trou</button>
-            <button type="button" class="btn btn-small" id="btn-sound" aria-pressed="true">Son</button>
-            <button type="button" class="btn btn-small" id="btn-help">Aide</button>
-            <button type="button" class="btn btn-small" id="btn-quit">Accueil</button>
+            <details class="menu" id="menu-camera">
+                <summary class="btn btn-small">Caméra</summary>
+                <div class="menu-list">
+                    <button type="button" data-view="address" aria-pressed="true">Derrière la balle</button>
+                    <button type="button" data-view="overview" aria-pressed="false">Vue du trou</button>
+                    <button type="button" data-view="green" aria-pressed="false">Vue du green</button>
+                </div>
+            </details>
+            <details class="menu">
+                <summary class="btn btn-small">Options</summary>
+                <div class="menu-list">
+                    <button type="button" id="btn-card">Carte de score</button>
+                    <button type="button" id="btn-sound">Son</button>
+                    <button type="button" id="btn-help">Aide</button>
+                    <button type="button" id="btn-quit">Retour à l'accueil</button>
+                </div>
+            </details>
         </div>
 
         <canvas id="minimap" width="260" height="440" title="Cliquez pour viser à cet endroit"></canvas>
@@ -67,9 +79,24 @@
         <p id="hud-message" class="hud-message" role="status" aria-live="polite"></p>
 
         <div class="gauge" id="gauge" aria-hidden="true">
-            <div class="gauge-power"><i id="gauge-fill"></i><b id="gauge-mark"></b><span id="gauge-label"></span></div>
-            <div class="gauge-needle"><i></i><b id="gauge-needle"></b></div>
-            <span class="gauge-hint" id="gauge-hint"></span>
+            <div class="gauge-head"><span id="gauge-title">Puissance</span><strong id="gauge-label"></strong></div>
+            <div class="gauge-power">
+                <div class="power-track"><i id="gauge-fill"></i></div>
+                <b class="gauge-mark" id="gauge-mark"></b>
+                <div class="gauge-scale" id="gauge-scale"></div>
+            </div>
+            <svg class="gauge-arc" id="gauge-arc" viewBox="0 0 600 92">
+                <defs>
+                    <linearGradient id="arc-loss" gradientUnits="userSpaceOnUse" x1="20" x2="580" y1="0" y2="0">
+                        <stop offset="0" stop-color="#e2432a" /><stop offset=".22" stop-color="#b8652c" /><stop offset=".42" stop-color="#3f7d4c" />
+                        <stop offset=".58" stop-color="#3f7d4c" /><stop offset=".78" stop-color="#b8652c" /><stop offset="1" stop-color="#e2432a" />
+                    </linearGradient>
+                </defs>
+                <path class="rim" id="arc-rim" /><path id="arc-track" stroke="url(#arc-loss)" /><path class="sweet" id="arc-sweet" /><path class="ticks" id="arc-ticks" />
+                <circle class="target" id="arc-ball" r="7" />
+                <g id="gauge-needle"><rect class="club" x="-5" y="-23" width="10" height="46" rx="4" /></g>
+            </svg>
+            <div class="gauge-foot"><span class="gauge-hint" id="gauge-hint"></span><strong id="gauge-ratio"></strong></div>
         </div>
 
         <div class="shot-panel" id="shot-panel">
@@ -83,6 +110,9 @@
                 <button type="button" id="club-prev" aria-label="Club plus long">‹</button>
                 <span><strong id="hud-club"></strong><span id="hud-club-range"></span></span>
                 <button type="button" id="club-next" aria-label="Club plus court">›</button>
+            </div>
+            <div class="strike" id="strike-row">
+                <button type="button" class="strike-ball" id="strike-ball"><canvas aria-hidden="true"></canvas></button>
             </div>
             <button type="button" class="btn btn-main" id="btn-hit">Frapper</button>
             <button type="button" class="btn" id="btn-gimme" hidden>Donner le putt</button>
@@ -108,11 +138,15 @@
         <h2>Comment jouer</h2>
         <dl class="help">
             <dt>Viser</dt><dd>Glissez sur le décor, touchez la carte du trou, ou flèches gauche et droite.</dd>
-            <dt>Frapper à la souris</dt><dd>Tirez la balle vers le bas pour la puissance. Décalez vers la gauche ou la droite pour courber la balle. Relâchez quand l'aiguille passe au centre.</dd>
+            <dt>Frapper à la souris</dt><dd>Tirez la balle vers le bas pour la puissance. Relâchez quand l'aiguille passe en bas de l'arc.</dd>
             <dt>Frapper en trois temps</dt><dd>Bouton Frapper ou barre d'espace : un appui lance la jauge, un deuxième fixe la puissance, le troisième la précision.</dd>
+            <dt>Balle de frappe</dt><dd>Faites tourner la balle du panneau, ou Maj et les flèches. La marque rouge est l'endroit où le club la prend. En bas, le club descend plus fort : balle basse et beaucoup de backspin. En haut, elle monte et roule. À gauche ou à droite, elle courbe de ce côté. Double-cliquez pour recentrer.</dd>
+            <dt>Faire reculer la balle</dt><dd>Sur le green, prenez un sand ou un lob wedge en plein coup, depuis le fairway, et frappez tout en bas. Dans le rough, l'herbe mange le spin.</dd>
+            <dt>Aiguille</dt><dd>Elle est lente sur les petits coups et rapide à pleine puissance. Dans la zone jaune, le contact est parfait. Plus vous vous en éloignez, plus la balle dévie et perd du spin et de l'effet, jusqu'à la moitié.</dd>
             <dt>Annuler</dt><dd>Ramenez la balle à sa place, ou touche Échap.</dd>
             <dt>Changer de club</dt><dd>Flèches haut et bas. Un club est proposé à chaque coup.</dd>
-            <dt>Repère jaune</dt><dd>Sur la jauge, il indique la force pour atteindre le drapeau sans vent et, au putting, sur terrain plat.</dd>
+            <dt>Caméra</dt><dd>Bouton Caméra ou touche C : derrière la balle, vue du trou, vue du green.</dd>
+            <dt>Fanion jaune</dt><dd>Sur la jauge de puissance, il indique la force pour atteindre le drapeau sans vent et, au putting, sur terrain plat.</dd>
             <dt>Lire le green</dt><dd>Les points glissent dans le sens de la pente : bleu pâle doux, rouge fort.</dd>
             <dt>Accélérer</dt><dd>Cliquez pendant le vol.</dd>
         </dl>
