@@ -40,7 +40,8 @@ export function plantTrees(field) {
 
 /** Massifs : azalées autour des greens et en lisière, ajoncs en plaques dans les dunes. */
 function plantBushes(field) {
-    const { links } = field;
+    const { links, sawgrass } = field;
+    const dry = links || sawgrass;
     const rng = makeRng(field.seed * 1409);
     const patch = makeNoise(field.seed * 1511);
     const bushes = [];
@@ -49,16 +50,16 @@ function plantBushes(field) {
             const x = gx + (rng() - 0.5) * 2.6, z = gz + (rng() - 0.5) * 2.6;
             const pick = rng(), size = rng(), turn = rng() * Math.PI * 2, tint = rng();
             const fairway = field.fairwayDistance(x, z), green = field.greenDistance(x, z);
-            if (fairway < (links ? 13 : 9) || field.waterDistance(x, z) < (links ? 5 : 2.5) || field.bunkerDistance(x, z) < 3.5) continue;
+            if (fairway < (dry ? 13 : 9) || field.waterDistance(x, z) < (dry ? 5 : 2.5) || field.bunkerDistance(x, z) < 3.5) continue;
             if (field.teeDistance(x, z) < 9 || green < 13) continue;
             const { s, lateral } = field.path.project(x, z, {});
             if (s < field.fairwayStart && Math.abs(lateral) < 14 + s * 0.05) continue; // ligne de départ dégagée
             const thick = patch(x / 21, z / 21);
             // Derrière et sur les côtés du green, les azalées forment un décor continu
-            const behind = !links && green < 34 && s > field.length - field.hole.green.d * 0.5;
-            const chance = links ? (thick - 0.3) * 1.5 * (fairway < 75 ? 1 : 0.35) : behind ? 0.3 + thick * 0.7 : fairway < 19 ? (thick - 0.22) * 1.2 : 0;
+            const behind = !dry && green < 34 && s > field.length - field.hole.green.d * 0.5;
+            const chance = dry ? (thick - 0.3) * 1.5 * (fairway < 75 ? 1 : 0.35) : behind ? 0.3 + thick * 0.7 : fairway < 19 ? (thick - 0.22) * 1.2 : 0;
             if (pick > chance) continue;
-            bushes.push(makePlant(field, x, z, links ? 'gorse' : 'azalea', 0.7 + size * 0.65, turn, tint));
+            bushes.push(makePlant(field, x, z, dry ? 'gorse' : 'azalea', 0.7 + size * 0.65, turn, tint));
         }
     }
     return bushes;
@@ -415,7 +416,7 @@ export class Vegetation {
             for (let x = field.x0 - 380; x < field.x0 + field.nx + 380; x += 12) {
                 const px = x + (rng() - 0.5) * 11, pz = z + (rng() - 0.5) * 11, k = rng(), s = rng(), v = rng();
                 if (inside(px, pz)) continue;
-                const wood = noise.fbm(px / 95, pz / 95, 3) + (field.links ? -0.12 : 0.22);
+                const wood = noise.fbm(px / 95, pz / 95, 3) + (field.sawgrass ? -0.28 : field.links ? -0.12 : 0.22);
                 if (wood < k * 0.55) continue;
                 const spot = {};
                 const y = field.farHeight(px, pz, spot);
@@ -437,9 +438,10 @@ export class Vegetation {
         const { fescue, fescueMaterial } = getModels();
         const rng = makeRng(field.seed * 211);
         const noise = makeNoise(field.seed * 307);
-        const { links } = field;
-        const max = links ? 11000 : 2600;
-        const near = links ? 4.5 : 8;
+        const { links, sawgrass } = field;
+        const dry = links || sawgrass;
+        const max = dry ? 11000 : 2600;
+        const near = dry ? 4.5 : 8;
         const mesh = new THREE.InstancedMesh(fescue, fescueMaterial, max);
         let n = 0;
         for (let tries = 0; tries < 60000 && n < max; tries++) {
@@ -447,8 +449,8 @@ export class Vegetation {
             const fairway = field.fairwayDistance(x, z);
             if (fairway < near || fairway > 70 || field.greenDistance(x, z) < 11 || field.waterDistance(x, z) < 1.5) continue;
             if (field.bunkerDistance(x, z) < 1.5 || field.teeDistance(x, z) < 7) continue;
-            if (noise(x / 19, z / 19) < (links ? -0.35 : 0.12) + rng() * 0.2) continue;
-            const h = 0.4 + rng() * (links ? 0.6 : 0.45);
+            if (noise(x / 19, z / 19) < (dry ? -0.35 : 0.12) + rng() * 0.2) continue;
+            const h = 0.4 + rng() * (dry ? 0.6 : 0.45);
             dummy.position.set(x, field.heightAt(x, z) - 0.03, z);
             dummy.rotation.set(0, rng() * 6.28, 0);
             dummy.scale.set(1.3, h, 1.3);

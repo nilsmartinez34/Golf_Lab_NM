@@ -56,7 +56,7 @@ Tirages au sort à graine fixe : un trou donné est toujours identique. Le vent,
 
 | Fichier | Rôle |
 | --- | --- |
-| `course.js`, `courseIslands.js` | les trous de chaque parcours |
+| `course.js`, `courseIslands.js`, `courseSawgrass.js`, `courseAugusta.js` | les trous de chaque parcours |
 | `courses.js` | liste des parcours |
 | `path.js` | ligne de jeu, courbes et contours |
 | `holeField.js` | relief, natures de sol, terrains `LANDS` |
@@ -96,6 +96,8 @@ Tout reste dans le navigateur, sur ce poste :
 | --- | --- |
 | `golf_lab_nm_scores_2` | partie en cours sur Pins et Falaises |
 | `golf_lab_nm_scores_archipel` | partie en cours sur L'Archipel |
+| `golf_lab_nm_scores_sawgrass` | partie en cours sur Sawgrass Stadium — Inspiré |
+| `golf_lab_nm_scores_augusta` | partie en cours sur Augusta National — Inspiré |
 | `golf_lab_nm_cards` | cartes terminées |
 | `golf_lab_nm_course` | dernier parcours choisi |
 | `golf_lab_nm_sound` | son activé ou coupé |

@@ -25,13 +25,15 @@ const LOW_SIDE = { front: [0, 1], back: [0, -1], left: [-1, 0], right: [1, 0] };
 const LANDS = {
     forest: { roll: 2.3, wild: 9, fine: 0.32, rise: 5, dunes: 0, horizon: [16, 46] },
     links: { roll: 1.5, wild: 3.2, fine: 0.5, rise: 0, dunes: 8.5, horizon: [4, 20] },
-    lagoon: { roll: 0.9, wild: 4.5, fine: 0.3, rise: 3, dunes: 0, horizon: [8, 26], trees: 0.6 } // trees : densité des bois
+    lagoon: { roll: 0.9, wild: 4.5, fine: 0.3, rise: 3, dunes: 0, horizon: [8, 26], trees: 0.6 }, // trees : densité des bois
+    sawgrass: { roll: 0.65, wild: 2.8, fine: 0.22, rise: 1.2, dunes: 0, horizon: [3, 12], trees: 0.12 }
 };
 
 export class HoleField {
     constructor(hole) {
         this.hole = hole;
         this.links = hole.land === 'links';
+        this.sawgrass = hole.land === 'sawgrass';
         this.land = LANDS[hole.land];
         this.seed = hole.seed ?? hole.n; // tirages du relief, des arbres et du ciel
         this.shore = hole.islands ? hole.shore ?? SHORE : null;

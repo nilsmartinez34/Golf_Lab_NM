@@ -57,7 +57,7 @@ Tout se mesure le long du trou, en mètres :
 | `par` | 3, 4 ou 5 |
 | `si` | handicap du trou, de 1 (le plus dur) à 18, chaque valeur une seule fois |
 | `length` | longueur de la ligne de jeu, du départ au centre du green |
-| `land` | terrain : `forest`, `links` ou `lagoon` (voir plus bas) |
+| `land` | terrain : `forest`, `links`, `lagoon` ou `sawgrass` (voir plus bas) |
 | `rise` | altitudes `[s, mètres]`. Au bord de la mer, restez au-dessus de 0, le niveau de l'eau |
 | `green` | voir plus bas |
 | `pin` | drapeau `[travers, profondeur]` depuis le centre du green : positif = à droite, et **vers le joueur** |
@@ -132,10 +132,10 @@ Sur ces trous, une balle noyée avant la première île se rejoue du départ, av
 | `landmark` | phare, en `[s, off]` |
 | `seed` | graine du relief, des arbres et du ciel ; par défaut `n`. Un même nombre redonne exactement le même trou |
 
-Pour un nouveau parcours, donnez des graines différentes de celles des autres (1 à 18 et 41 à 58 sont pris), par exemple à la fin du fichier :
+Pour un nouveau parcours, donnez des graines différentes de celles des autres (1 à 18, 41 à 58, 61 à 78 et 81 à 98 sont pris), par exemple à la fin du fichier :
 
 ```js
-].map((hole) => ({ ...hole, seed: 60 + hole.n }));
+].map((hole) => ({ ...hole, seed: 100 + hole.n }));
 ```
 
 ## Les terrains
@@ -147,6 +147,7 @@ Le tableau `LANDS` est en tête de [`holeField.js`](../src/game/holeField.js).
 | `forest` | bois denses, relief marqué, azalées |
 | `links` | dunes, ajoncs, pas de forêt, herbes hautes |
 | `lagoon` | bois clairsemés, relief doux |
+| `sawgrass` | marais plat, herbe sèche, sable et bois très clairsemés |
 
 Pour en créer un, ajoutez une ligne : `roll` (ondulation du fairway), `wild` (relief alentour), `fine` (petites bosses), `rise` (remontée des côtés), `dunes` (hauteur des dunes), `horizon` (collines au loin : base et variation), `trees` (densité des bois, 1 = forêt pleine). Seul le nom `links` déclenche le décor de bord de mer sans forêt.
 

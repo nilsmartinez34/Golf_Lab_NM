@@ -1,9 +1,11 @@
 # Golf Lab NM
 
-Un jeu de golf 3D avec deux parcours de 18 trous, et trois modes de practice : swing, chip et putt.
+Un jeu de golf 3D avec quatre parcours de 18 trous, et trois modes de practice : swing, chip et putt.
 
 - **Pins et Falaises**, par 72, 6 665 m : neuf trous dans une forêt vallonnée, puis neuf links au bord de la mer.
 - **L'Archipel**, par 71, 5 826 m, pour joueurs experts : du target golf, d'île en île, avec beaucoup d'eau et de sable.
+- **Sawgrass Stadium — Inspiré**, par 72, 6 076 m : un parcours original inspiré du Stadium Course, entre marais, sable et green îlot.
+- **Augusta National — Inspiré**, par 72, 6 907 m : un parcours original dans une forêt de pins et d’azalées, avec dénivelés et ruisseaux.
 
 Tout est en HTML, CSS et JavaScript, sans installation, sans compilation et sans connexion internet.
 
@@ -59,7 +61,7 @@ documentation/          architecture, modes de jeu, création de parcours, physi
 
 Dans `src/game/` :
 
-- **Règles et physique, sans affichage** : `course.js` et `courseIslands.js` (les trous), `courses.js` (liste des parcours), `path.js` (tracé, courbes et contours), `holeField.js` (relief et natures de sol), `ballSim.js` (rebond, roulement, trou, eau, arbres), `shot.js` (du geste au coup), `round.js` (partie en cours), `cards.js` (cartes terminées).
+- **Règles et physique, sans affichage** : `course.js`, `courseIslands.js`, `courseSawgrass.js` et `courseAugusta.js` (les trous), `courses.js` (liste des parcours), `path.js` (tracé, courbes et contours), `holeField.js` (relief et natures de sol), `ballSim.js` (rebond, roulement, trou, eau, arbres), `shot.js` (du geste au coup), `round.js` (partie en cours), `cards.js` (cartes terminées).
 - **Décor** : `world.js`, `terrain.js`, `water.js`, `vegetation.js`, `sky.js`, `props.js`, `shade.js`, `textures.js`, `noise.js`.
 - **Jeu** : `game.js` (déroulement), `swingInput.js`, `strikeBall.js` (balle de frappe), `cameraRig.js`, `hud.js`, `minimap.js`, `audio.js`.
 
@@ -86,4 +88,4 @@ powershell -ExecutionPolicy Bypass -File launcher\build.ps1
 ## Licences
 
 Three.js est distribué sous licence MIT : voir `vendor/three.LICENSE`.
-Les 36 trous sont des tracés originaux, dans l'esprit des parcours de forêt vallonnée, des links et du target golf ; aucun trou réel n'est reproduit.
+Les 72 trous sont des tracés originaux, dans l'esprit des parcours de forêt vallonnée, des links, du target golf, du TPC Sawgrass et d'Augusta National ; aucun trou réel n'est reproduit.

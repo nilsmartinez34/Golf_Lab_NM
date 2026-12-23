@@ -118,7 +118,8 @@ export class Terrain {
             uDistances: { value: this.distances },
             uDetail: { value: groundDetail() },
             ...shade.uniforms,
-            uLinks: { value: field.links ? 1 : 0 },
+            // Les links et le sawgrass partagent l'herbe sèche et les teintes de sable.
+            uLinks: { value: field.links || field.sawgrass ? 1 : 0 },
             uBeach: { value: field.hole.beach ? 1 : 0 },
             uOrigin: { value: new THREE.Vector2(field.x0, field.z0) },
             uSize: { value: new THREE.Vector2(field.nx, field.nz) }
