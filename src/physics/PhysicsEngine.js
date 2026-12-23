@@ -18,7 +18,7 @@ const CONSTANTS = {
 
 // --- GOLF BAG CONFIGURATION ---
 const GOLF_BAG = {
-    'Dr': { loft: 10.5, mass: 200, length: 45.75, smashFactor: 1.49, attackAngle: 3.0, efficiency: 1.0, standardSpeedMph: 105 },
+    'Dr': { loft: 10.5, mass: 200, length: 45.75, smashFactor: 1.49, attackAngle: 3.0, efficiency: 1.0, standardSpeedMph: 120 },
     '3W': { loft: 15.0, mass: 210, length: 43.25, smashFactor: 1.47, attackAngle: -1.0, efficiency: 0.99, standardSpeedMph: 100 },
     '4i': { loft: 21.0, mass: 249, length: 38.50, smashFactor: 1.43, attackAngle: -2.5, efficiency: 0.97, standardSpeedMph: 92 },
     '5i': { loft: 24.0, mass: 256, length: 38.00, smashFactor: 1.39, attackAngle: -3.0, efficiency: 0.96, standardSpeedMph: 90 },

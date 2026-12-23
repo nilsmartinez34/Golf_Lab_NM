@@ -41,8 +41,8 @@ export function plantTrees(field) {
 /** Massifs : azalées autour des greens et en lisière, ajoncs en plaques dans les dunes. */
 function plantBushes(field) {
     const { links } = field;
-    const rng = makeRng(field.hole.n * 1409);
-    const patch = makeNoise(field.hole.n * 1511);
+    const rng = makeRng(field.seed * 1409);
+    const patch = makeNoise(field.seed * 1511);
     const bushes = [];
     for (let gz = field.z0 + 3; gz < field.z0 + field.nz - 3; gz += 3) {
         for (let gx = field.x0 + 3; gx < field.x0 + field.nx - 3; gx += 3) {
@@ -65,8 +65,8 @@ function plantBushes(field) {
 }
 
 function plantForest(field) {
-    const rng = makeRng(field.hole.n * 613);
-    const density = makeNoise(field.hole.n * 977);
+    const rng = makeRng(field.seed * 613);
+    const density = makeNoise(field.seed * 977);
     const trees = [];
     for (let gz = field.z0 + 4; gz < field.z0 + field.nz - 4; gz += 8) {
         for (let gx = field.x0 + 4; gx < field.x0 + field.nx - 4; gx += 8) {
@@ -81,7 +81,7 @@ function plantForest(field) {
             if (along <= -12 && along > -30 && Math.abs(lateral) < 12) continue;
             // La lisière reste claire par endroits, le cœur du bois est serré
             const grove = density(x / 46, z / 46) * 0.8 + 0.22 + Math.min(0.45, (fairway - 11) / 60);
-            if (roll > grove) continue;
+            if (roll > grove * (field.land.trees ?? 1)) continue;
 
             const mix = density(x / 80 + 50, z / 80) + (pick - 0.5) * 0.7;
             const species = mix > -0.08 ? 'pine' : mix > -0.3 ? 'oak' : 'birch';
@@ -407,8 +407,8 @@ export class Vegetation {
     }
 
     #addHorizonTrees(field) {
-        const rng = makeRng(field.hole.n * 401);
-        const noise = makeNoise(field.hole.n * 503);
+        const rng = makeRng(field.seed * 401);
+        const noise = makeNoise(field.seed * 503);
         const list = [];
         const inside = (x, z) => x > field.x0 - 2 && x < field.x0 + field.nx + 2 && z > field.z0 - 2 && z < field.z0 + field.nz + 2;
         for (let z = field.z0 - 420; z < field.z0 + field.nz + 160; z += 12) {
@@ -435,8 +435,8 @@ export class Vegetation {
 
     #addFescue(field) {
         const { fescue, fescueMaterial } = getModels();
-        const rng = makeRng(field.hole.n * 211);
-        const noise = makeNoise(field.hole.n * 307);
+        const rng = makeRng(field.seed * 211);
+        const noise = makeNoise(field.seed * 307);
         const { links } = field;
         const max = links ? 11000 : 2600;
         const near = links ? 4.5 : 8;

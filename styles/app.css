@@ -105,7 +105,7 @@ body:not([data-screen="practice"]) #practice {
     inset: 0;
     display: flex;
     flex-direction: column;
-    justify-content: flex-end;
+    overflow-y: auto;
     padding: clamp(1.5rem, 5vw, 4.5rem);
     color: var(--white);
     font-family: var(--sign);
@@ -113,7 +113,7 @@ body:not([data-screen="practice"]) #practice {
 }
 
 .home h1 {
-    margin: 0;
+    margin: auto 0 0; /* tout en bas, et défilable si l'écran est trop court */
     font-size: clamp(3.4rem, 11vw, 9rem);
     font-weight: 700;
     font-stretch: 75%;
@@ -128,12 +128,54 @@ body:not([data-screen="practice"]) #practice {
     line-height: 1.4;
 }
 
-.home-actions {
+.home-actions,
+.sheet-actions {
     display: flex;
     flex-wrap: wrap;
     gap: .6rem;
 }
 
+/* Deux panneaux de départ : la barre jaune marque le parcours choisi */
+.home-courses {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .6rem;
+    margin-bottom: 1rem;
+}
+
+.home-courses button {
+    display: grid;
+    gap: .15rem;
+    width: min(21rem, 100%);
+    padding: .8rem 1.1rem;
+    font: 500 .95rem/1.3 var(--sign);
+    text-align: left;
+    color: var(--muted);
+    background: var(--plate);
+    border: 1px solid rgba(255, 255, 255, .28);
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+.home-courses button:hover {
+    border-color: var(--white);
+}
+
+.home-courses [aria-pressed="true"] {
+    border-color: var(--tee);
+    box-shadow: inset .4rem 0 0 var(--tee);
+}
+
+.home-courses strong {
+    font-size: 1.3rem;
+    color: var(--white);
+}
+
+.home-courses em {
+    min-height: 1.3em;
+    font-style: normal;
+    color: var(--tee);
+}
 /* --- Partie : disposition --- */
 .game {
     position: fixed;
@@ -825,6 +867,46 @@ body:not([data-screen="practice"]) #practice {
     font-weight: 700;
 }
 
+.cards-list {
+    margin-bottom: 1rem;
+}
+
+.cards-list details {
+    border-bottom: 1px solid #cfdcd3;
+}
+
+.cards-list summary {
+    display: grid;
+    grid-template-columns: 1fr 1fr auto;
+    gap: 1rem;
+    padding: .65rem .2rem;
+    cursor: pointer;
+}
+
+.cards-list summary:hover {
+    background: #e8f0ea;
+}
+
+.cards-list b {
+    font-variant-numeric: tabular-nums;
+}
+
+.btn-plain {
+    margin-bottom: .8rem;
+    padding: .3rem 0;
+    font: 500 .95rem var(--sign);
+    color: #a3200d;
+    text-decoration: underline;
+    background: none;
+    border: 0;
+    cursor: pointer;
+}
+
+.btn:disabled {
+    opacity: .5;
+    cursor: default;
+}
+
 .sheet .note {
     color: #47604f;
 }
@@ -959,6 +1041,21 @@ body:not([data-screen="practice"]) #practice {
     .shot-panel:has(.strike[hidden]) > *,
     .shot-panel > .btn {
         grid-column: 1 / -1;
+    }
+}
+
+@media (max-height: 480px) {
+    .home {
+        padding: 1rem 1.5rem;
+    }
+
+    .home h1 {
+        font-size: 3rem;
+    }
+
+    .home-lead {
+        max-width: none;
+        margin: .5rem 0 .8rem;
     }
 }
 

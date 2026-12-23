@@ -1,17 +1,14 @@
 /**
- * Règles et physique du parcours, sans affichage.
+ * Balle, coups et lecture de putt, sans affichage. Les tracés sont dans courses.test.js, les scores dans cards.test.js.
  */
-import { COURSE_PAR, HOLES } from '../src/game/course.js';
+import { HOLES } from '../src/game/course.js';
 import { HoleField } from '../src/game/holeField.js';
 import { BallSim, runShot } from '../src/game/ballSim.js';
-import { Round, scoreName } from '../src/game/round.js';
-import { CLUBS, DEAD_ZONE, attackAngle, launchParams, needleRate, needleToError, powerToPin, puttScale, readPutt, strike, suggest, defaultAim } from '../src/game/shot.js';
+import { CLUBS, DEAD_ZONE, attackAngle, launchParams, needleRate, needleToError, powerToPin, puttScale, readPutt, strike, suggest } from '../src/game/shot.js';
 import { describe, test, expect } from './runner.js';
 
-const memory = () => {
-    const data = {};
-    return { getItem: (k) => data[k] ?? null, setItem: (k, v) => { data[k] = v; } };
-};
+/** Puissance qui redonne 105 mph au driver, la vitesse des relevés d'origine ; plein coup pour les autres. */
+const recorded = (key) => (key === 'Dr' ? 105 / 120 : 1);
 /** Terrain plat d'une seule nature. */
 function flatField(kind) {
     const field = new HoleField({
@@ -26,70 +23,13 @@ function flatField(kind) {
     return field;
 }
 
-describe('Parcours', () => {
-    test('dix-huit trous, par 72', () => {
-        expect(HOLES.length).toBe(18);
-        expect(COURSE_PAR).toBe(72);
-        expect(new Set(HOLES.map((h) => h.si)).size).toBe(18);
-    });
-    for (const hole of HOLES) {
-        test(`trou ${hole.n} : départ, drapeau et fairway bien placés`, () => {
-            const field = new HoleField(hole);
-            expect(field.surfaceAt(0, 0)).toBe('tee');
-            expect(field.surfaceAt(field.pin.x, field.pin.z)).toBe('green');
-            const g = field.gradientAt(field.pin.x, field.pin.z);
-            expect(Math.hypot(g.x, g.z)).toBeLessThan(0.08);
-            if (hole.par === 3) return;
-            const { x, z } = field.path.at(190);
-            expect(field.surfaceAt(x, z)).toBe('fairway');
-        });
-    }
-    test('neuf trous en forêt puis neuf en links, tous au bord de la mer', () => {
-        HOLES.forEach((hole, i) => {
-            expect(hole.land).toBe(i < 9 ? 'forest' : 'links');
-            const { sdWater, coast } = new HoleField(hole);
-            expect(Boolean(coast)).toBe(i >= 9);
-            if (coast) expect(sdWater.some((d) => d < -10)).toBe(true);
-        });
-    });
-    test('chaque par 4 et par 5 tourne, et le parcours monte et descend', () => {
-        for (const hole of HOLES) {
-            const heights = hole.rise.map(([, y]) => y);
-            expect(Math.max(...heights) - Math.min(...heights)).toBeGreaterThan(3);
-            if (hole.par > 3) expect(Math.max(...hole.bends.map(([, deg]) => Math.abs(deg)))).toBeGreaterThan(15);
-        }
-    });
-    test('la visée proposée et le club conseillé ne visent jamais l\'eau depuis le départ', () => {
-        for (const hole of HOLES) {
-            const field = new HoleField(hole);
-            const sim = new BallSim(field);
-            sim.place(0, 0);
-            const shot = { ...suggest(field, sim.pos, 'tee'), surface: 'tee', power: 1 };
-            shot.aim = defaultAim(field, sim.pos, shot);
-            strike(sim, shot, null);
-            expect(runShot(sim).state === 'water').toBe(false);
-        }
-    });
-    test('d\'un bunker, le caddie choisit un club qui passe la lèvre', () => {
-        for (const hole of HOLES) {
-            const field = new HoleField(hole);
-            for (const { x, z } of field.bunkers) {
-                const surface = field.surfaceAt(x, z);
-                if (surface !== 'bunker') continue;
-                const sim = new BallSim(field);
-                sim.place(x, z);
-                const shot = { ...suggest(field, sim.pos, surface), surface, power: 1 };
-                if (shot.type !== 'full') continue;
-                shot.aim = defaultAim(field, sim.pos, shot);
-                strike(sim, shot, null);
-                runShot(sim);
-                expect(field.surfaceAt(sim.pos.x, sim.pos.z) === 'bunker' && Math.hypot(sim.pos.x - x, sim.pos.z - z) < 10).toBe(false);
-            }
-        }
-    });
-});
-
 describe('Balle', () => {
+    test('100 % au driver, c\'est 120 mph', () => {
+        const at = (power) => launchParams({ type: 'full', club: CLUBS[0], power, surface: 'tee' }).clubHeadSpeedMph;
+        expect(CLUBS[0].key).toBe('Dr');
+        expect(at(1)).toBe(120);
+        expect(at(0.5)).toBe(60);
+    });
     test('un putt sur green plat parcourt la distance demandée', () => {
         for (const distance of [1, 5, 15]) {
             const sim = new BallSim(flatField('green'));
@@ -116,7 +56,7 @@ describe('Balle', () => {
         for (const club of CLUBS) {
             const sim = new BallSim(field);
             sim.place(0, 0);
-            strike(sim, { type: 'full', club, power: 1, aim: 0, surface: 'fairway' }, null);
+            strike(sim, { type: 'full', club, power: recorded(club.key), aim: 0, surface: 'fairway' }, null);
             const r = runShot(sim);
             const reference = { Dr: 223.8, '7i': 153.6, LW: 56.9 };
             if (reference[club.key]) expect(Math.abs(r.carry - reference[club.key])).toBeLessThan(1.5);
@@ -170,9 +110,9 @@ describe('Spin', () => {
     test('sans réglage, les roulements restent ceux d\'avant', () => {
         // Mesurés avec l'ancien rebond, avant le bilan de rotation
         const before = { Dr: 13.4, '3W': 9.1, '4i': 6.5, '5i': 5.5, '6i': 4.7, '7i': 3.9, '8i': 3, '9i': 2.2, PW: 1.5, SW: 0.3, LW: -0.1 };
-        for (const [key, release] of Object.entries(before)) expect(Math.abs(play(flat, key).release - release)).toBeLessThan(1);
+        for (const [key, release] of Object.entries(before)) expect(Math.abs(play(flat, key, { power: recorded(key) }).release - release)).toBeLessThan(1);
         const fairway = flatField('fairway');
-        for (const [key, release] of [['Dr', 21.4], ['7i', 7.6], ['PW', 3.8]]) expect(Math.abs(play(fairway, key).release - release)).toBeLessThan(1);
+        for (const [key, release] of [['Dr', 21.4], ['7i', 7.6], ['PW', 3.8]]) expect(Math.abs(play(fairway, key, { power: recorded(key) }).release - release)).toBeLessThan(1);
     });
     test('frappe descendante : plus de spin, départ plus bas', () => {
         const club = CLUBS.find((c) => c.key === 'SW');
@@ -308,42 +248,5 @@ describe('Coup', () => {
         const from = { x: field.pin.x, y: field.pin.y, z: field.pin.z + 4 };
         const scale = puttScale(4);
         expect(powerToPin(field, from, { type: 'putt', scale }) * scale).toBeCloseTo(4, 3);
-    });
-});
-
-describe('Partie', () => {
-    test('noms des scores', () => {
-        expect(scoreName(1, 3)).toBe('Trou en un');
-        expect(scoreName(3, 4)).toBe('Birdie');
-        expect(scoreName(4, 4)).toBe('Par');
-        expect(scoreName(9, 4)).toBe('+5');
-    });
-    test('les pénalités comptent et la partie se recharge', () => {
-        const storage = memory();
-        const round = new Round(storage);
-        round.addStroke();
-        round.addPenalty();
-        round.addStroke();
-        round.completeHole();
-        round.goTo(round.nextIndex());
-        const again = new Round(storage);
-        expect(again.index).toBe(1);
-        expect(again.scores[0]).toBe(3);
-        expect(again.totals().diff).toBe(-1);
-    });
-    test('une sauvegarde illisible donne une partie neuve', () => {
-        const round = new Round({ getItem: () => '{oups', setItem() {} });
-        expect(round.index).toBe(0);
-        expect(round.started).toBe(false);
-    });
-    test('partie finie après dix-huit trous', () => {
-        const round = new Round(memory());
-        for (let i = 0; i < 18; i++) {
-            round.goTo(i);
-            round.addStroke();
-            round.completeHole();
-        }
-        expect(round.finished).toBe(true);
-        expect(round.nextIndex()).toBe(null);
     });
 });

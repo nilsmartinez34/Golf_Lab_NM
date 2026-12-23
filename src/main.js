@@ -2,6 +2,9 @@
  * Entrée de l'application : passe de l'accueil au practice et au jeu 3D.
  */
 import { openPractice, closePractice } from './practice/index.js';
+import { COURSES } from './game/courses.js';
+import { formatDiff } from './game/round.js';
+import { cardDiff } from './game/cards.js';
 
 const $ = (id) => document.getElementById(id);
 const show = (screen) => { document.body.dataset.screen = screen; };
@@ -26,16 +29,42 @@ function reportFailure(error) {
     show('home');
 }
 
+/** Choix du parcours, bouton de reprise et record, d'après la partie en cours. */
+function showHome({ round }) {
+    const resume = round.started && !round.finished;
+    $('home-play').textContent = resume ? `Reprendre au trou ${round.hole.n}` : 'Jouer ce parcours';
+    $('home-new').hidden = !resume;
+    document.querySelectorAll('[data-course]').forEach((b) => {
+        const best = round.cards.best(b.dataset.course);
+        b.setAttribute('aria-pressed', String(b.dataset.course === round.course.id));
+        b.querySelector('em').textContent = best ? `Record ${formatDiff(cardDiff(best))}` : '';
+    });
+}
+
+function buildCourseButtons() {
+    $('home-courses').append(...COURSES.map(({ id, name, note, par, length }) => {
+        const button = Object.assign(document.createElement('button'), { type: 'button' });
+        button.dataset.course = id;
+        button.append(...[['strong', name], ['span', note], ['span', `Par ${par}, ${length.toLocaleString('fr-FR')} m`], ['em', '']]
+            .map(([tag, textContent]) => Object.assign(document.createElement(tag), { textContent })));
+        button.onclick = async () => {
+            const g = await getGame().catch(() => null);
+            if (!g) return;
+            g.setCourse(id);
+            goHome(); // le décor suit le parcours choisi
+        };
+        return button;
+    }));
+}
+
 async function goHome() {
     closePractice();
     show('home');
     try {
         const g = await getGame();
         if (document.body.dataset.screen !== 'home') return;
-        const { round } = g;
-        const resume = round.started && !round.finished;
-        $('home-play').textContent = resume ? `Reprendre au trou ${round.hole.n}` : 'Jouer le parcours';
-        $('home-new').hidden = !round.started;
+        showHome(g);
+
         await g.attract();
         if (document.body.dataset.screen === 'home') document.body.classList.add('is-3d-ready');
         else if (document.body.dataset.screen === 'practice') g.stop();
@@ -74,9 +103,15 @@ $('home-new').onclick = async () => {
     (await getGame()).newRound();
     goPlay();
 };
+$('home-cards').onclick = async () => {
+    const g = await getGame().catch(() => null);
+    g?.hud.showCards(g.round.cards, () => showHome(g));
+};
 document.querySelectorAll('[data-practice]').forEach((b) => { b.onclick = () => goPractice(b.dataset.practice); });
 $('tab-game').onclick = goHome;
 $('btn-quit').onclick = goHome;
+
+buildCourseButtons();
 
 // Laisse l'accueil s'afficher avant de préparer la 3D
 setTimeout(() => {

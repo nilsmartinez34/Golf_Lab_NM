@@ -20,7 +20,9 @@
         import { results } from './runner.js';
         const start = performance.now();
         const line = (text) => Object.assign(document.createElement('li'), { textContent: text });
-        for (const file of ['physics', 'chipping', 'reference', 'game', 'practice']) {
+        // ?seul=game,cards : quelques fichiers seulement
+        const only = new URLSearchParams(location.search).get('seul')?.split(',');
+        for (const file of ['physics', 'chipping', 'reference', 'game', 'cards', 'practice', 'courses'].filter((name) => !only || only.includes(name))) {
             try {
                 await import(`./${file}.test.js`);
             } catch (error) {

@@ -87,7 +87,7 @@ export class World {
         this.field = field;
         this.trees = trees;
 
-        this.scene.environment = this.sky.paint(hole.n);
+        this.scene.environment = this.sky.paint(field.seed);
         this.scene.fog = new THREE.FogExp2(new THREE.Color(), 0.00115);
         const haze = toneMapped(this.sky.horizon);
         // Le brouillard est mélangé après conversion d'affichage : on fournit la valeur finale

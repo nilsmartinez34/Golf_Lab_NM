@@ -1,0 +1,128 @@
+/**
+ * Partie en cours sur chaque parcours et cartes enregistrées.
+ */
+import { COURSES, courseById } from '../src/game/courses.js';
+import { Cards, cardDiff } from '../src/game/cards.js';
+import { Round, scoreName } from '../src/game/round.js';
+import { describe, test, expect } from './runner.js';
+
+const [PINES, ISLANDS] = COURSES;
+const memory = () => {
+    const data = {};
+    return { getItem: (k) => data[k] ?? null, setItem: (k, v) => { data[k] = v; } };
+};
+const pars = (course, extra = 0) => course.holes.map((h, i) => h.par + (i ? 0 : extra));
+/** Joue les dix-huit trous dans le par, `extra` coups en plus au premier. */
+function finish(course, storage, extra = 0) {
+    const round = new Round(course, storage);
+    round.reset();
+    pars(course, extra).forEach((strokes, i) => {
+        round.goTo(i);
+        round.strokes = strokes;
+        round.completeHole();
+    });
+    return round;
+}
+
+describe('Partie', () => {
+    test('noms des scores', () => {
+        expect(scoreName(1, 3)).toBe('Trou en un');
+        expect(scoreName(3, 4)).toBe('Birdie');
+        expect(scoreName(4, 4)).toBe('Par');
+        expect(scoreName(9, 4)).toBe('+5');
+    });
+    test('les pénalités comptent et la partie se recharge', () => {
+        const storage = memory();
+        const round = new Round(PINES, storage);
+        round.addStroke();
+        round.addPenalty();
+        round.addStroke();
+        round.completeHole();
+        round.goTo(round.nextIndex());
+        const again = new Round(PINES, storage);
+        expect(again.index).toBe(1);
+        expect(again.scores[0]).toBe(3);
+        expect(again.totals().diff).toBe(-1);
+    });
+    test('une sauvegarde illisible donne une partie neuve', () => {
+        const round = new Round(PINES, { getItem: () => '{oups', setItem() {} });
+        expect(round.index).toBe(0);
+        expect(round.started).toBe(false);
+    });
+    test('partie finie après dix-huit trous', () => {
+        const round = finish(PINES, memory());
+        expect(round.finished).toBe(true);
+        expect(round.nextIndex()).toBe(null);
+    });
+    test('chaque parcours garde sa propre partie', () => {
+        const storage = memory();
+        for (const [course, strokes] of [[PINES, 4], [ISLANDS, 6]]) {
+            const round = new Round(course, storage);
+            round.strokes = strokes;
+            round.completeHole();
+        }
+        expect(new Round(PINES, storage).scores[0]).toBe(4);
+        expect(new Round(ISLANDS, storage).scores[0]).toBe(6);
+        expect(courseById('inconnu')).toBe(PINES);
+    });
+});
+
+describe('Cartes enregistrées', () => {
+    test('une partie finie donne une carte, une seule', () => {
+        const storage = memory();
+        const round = finish(ISLANDS, storage, 2);
+        expect(round.archived).toBe(true);
+        round.goTo(3);
+        round.strokes = 9;
+        round.completeHole(); // rejouer un trou ne crée pas de seconde carte
+        const all = new Round(ISLANDS, storage).cards.all();
+        expect(all.length).toBe(1);
+        expect(cardDiff(all[0])).toBe(2);
+        expect(all[0].course).toBe('archipel');
+    });
+    test('une partie inachevée ne donne pas de carte', () => {
+        const storage = memory();
+        const round = new Round(PINES, storage);
+        round.strokes = 4;
+        round.completeHole();
+        expect(new Cards(storage).all().length).toBe(0);
+    });
+    test('une partie finie avant l\'existence des cartes est récupérée, sans date', () => {
+        const storage = memory();
+        storage.setItem('golf_lab_nm_scores_2', JSON.stringify({ index: 17, scores: pars(PINES, -1) }));
+        for (let i = 0; i < 2; i++) new Round(PINES, storage); // une seule fois, même après rechargement
+        const all = new Cards(storage).all();
+        expect(all.length).toBe(1);
+        expect(all[0].date).toBe(null);
+        expect(cardDiff(all[0])).toBe(-1);
+    });
+    test('le record est la meilleure carte du parcours', () => {
+        const cards = new Cards(memory());
+        cards.add(PINES, pars(PINES, 3), new Date(1e12));
+        cards.add(PINES, pars(PINES, -1), new Date(1.1e12));
+        cards.add(PINES, pars(PINES, 1), new Date(1.2e12));
+        expect(cardDiff(cards.best('pins'))).toBe(-1);
+        expect(cards.best('archipel')).toBe(null);
+        expect(cardDiff(cards.all()[0])).toBe(1); // la plus récente d'abord
+        cards.remove(cards.best('pins').id);
+        expect(cardDiff(cards.best('pins'))).toBe(1);
+    });
+    test('le fichier de secours se relit sans doublon et refuse le reste', () => {
+        const from = new Cards(memory()), to = new Cards(memory());
+        from.add(PINES, pars(PINES), new Date(1e12));
+        const file = from.toFile();
+        expect(to.fromFile(file)).toBe(1);
+        expect(to.fromFile(file)).toBe(0);
+        expect(to.all().length).toBe(1);
+        for (const bad of ['{oups', '[]', '{"format":"autre","cards":[]}']) expect(to.fromFile(bad)).toBe(null);
+        const forged = JSON.parse(file);
+        forged.cards[0].id = 'x';
+        forged.cards[0].scores[0] = '<b>1</b>';
+        expect(to.fromFile(JSON.stringify(forged))).toBe(0);
+    });
+    test('un stockage refusé ne casse pas la partie', () => {
+        const round = finish(PINES, { getItem: () => null, setItem() { throw new Error('plein'); } });
+        expect(round.finished).toBe(true);
+        expect(round.archived).toBe(false);
+    });
+});

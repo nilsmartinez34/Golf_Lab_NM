@@ -5,15 +5,15 @@
 <canvas id="c"></canvas>
 <script type="importmap">{"imports":{"three":"../vendor/three.module.min.js"}}</script>
 <script type="module">
-// Outil de mise au point, piloté depuis la console : go(3), look(...), bench()
+// Outil de mise au point, piloté depuis la console : go(3), go(3, 'archipel'), look(...), bench()
 import { World } from '../src/game/world.js';
-import { HOLES } from '../src/game/course.js';
+import { courseById } from '../src/game/courses.js';
 const w = new World(document.getElementById('c'));
 const px = new Uint8Array(4);
 window.w = w;
-window.go = (n) => {
+window.go = (n, course) => {
     const t = performance.now();
-    w.loadHole(HOLES[n - 1], { speed: 12, heading: 1 });
+    w.loadHole(courseById(course).holes[n - 1], { speed: 12, heading: 1 });
     return Math.round(performance.now() - t);
 };
 window.look = (x, z, up, tx, tz, tup = 0) => {

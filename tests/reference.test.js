@@ -4,6 +4,8 @@
 import { PhysicsEngine, GOLF_BAG } from '../src/physics/PhysicsEngine.js';
 import { describe, test, expect } from './runner.js';
 
+// Vitesse des relevés du driver ; le jeu le frappe plus vite
+const DRIVER_MPH = 105;
 // [club, face, chemin, vent km/h, direction, carry, total, hauteur, écart latéral, points]
 const SWINGS = [
     ['Dr', 0, 0, 0, 0, 223.8, 244.1, 22.9, 0, 589], ['Dr', 5, 0, 15, 90, 235.7, 255.1, 28.4, 50.4, 645],
@@ -36,7 +38,7 @@ describe('Référence moteur', () => {
     for (const [key, face, path, windSpeed, windDir, carry, total, height, side, points] of SWINGS) {
         test(`swing ${key} face ${face} vent ${windSpeed}`, () => {
             const club = GOLF_BAG[key];
-            const input = { clubSpeedMph: club.standardSpeedMph, powerFactor: 1, efficiency: club.efficiency, clubFaceAngle: face, pathDeviationDeg: path };
+            const input = { clubSpeedMph: key === 'Dr' ? DRIVER_MPH : club.standardSpeedMph, powerFactor: 1, efficiency: club.efficiency, clubFaceAngle: face, pathDeviationDeg: path };
             const r = PhysicsEngine.simulateTrajectory(PhysicsEngine.calculateLaunchParams(input, club), { altitude: 0, temp: 20, windSpeed, windDir });
             near(r.carryDistance, carry);
             near(r.totalDistance, total);

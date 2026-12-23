@@ -17,6 +17,8 @@ Vitesses en m/s, angles en degrés.
 - Spin total (tr/min) = vitesse de club × (loft dynamique − angle d'attaque) × 5,5
 - Inclinaison de l'axe de spin = (face − chemin) × 2,5
 
+Dans `GOLF_BAG`, `standardSpeedMph` est la vitesse de club à 100 % sur le parcours : 120 mph au driver, 100 au bois 3, 85 au fer 7. Le driver porte alors à environ 269 m sur sol plat, contre 223 m pour le bois 3.
+
 Une face fermée par rapport au chemin courbe la balle vers la gauche, une face ouverte vers la droite.
 
 ## Vol
@@ -46,7 +48,7 @@ La résistance au roulement vaut 0,131, soit un green de stimp 10. La vitesse in
 
 Au chip, la balle se déplace entre les pieds (`stance`), sur la même course que le practice. Pied gauche, le loft gagne jusqu'à 12° ; pied droit, il les perd. Le spin suit l'écart entre loft et angle d'attaque. Ces valeurs (`STANCE`) sont des réglages de jeu.
 
-Au putting, `readPutt` donne la distance et les pentes moyennes de la ligne balle-trou. Avec un roulement de 0,131, une visée de 3,5 cm par mètre et par % de dévers (2°), divisée par le facteur de longueur (1 + 8 % par % de montée), et 20 cm de plus que le trou, rentre le putt sur pente régulière. Sur les 18 greens, de 1,5 à 12 m, la règle a rentré 98 % des putts quand les deux pentes restent sous 3 %, et 93 % toutes pentes confondues.
+Au putting, `readPutt` donne la distance et les pentes moyennes de la ligne balle-trou. Avec un roulement de 0,131, une visée de 3,5 cm par mètre et par % de dévers (2°), divisée par le facteur de longueur (1 + 8 % par % de montée), et 20 cm de plus que le trou, rentre le putt sur pente régulière. Sur les 18 greens de Pins et Falaises, de 1,5 à 12 m, la règle a rentré 98 % des putts quand les deux pentes restent sous 3 %, et 93 % toutes pentes confondues.
 
 Un contact décentré multiplie le spin et l'effet par un ratio (`spinLoss`) : 1 dans la zone parfaite, puis une baisse linéaire jusqu'à 0,5 au bord de l'arc.
 
@@ -54,4 +56,4 @@ Pour régler la difficulté : `SURFACES` dans `ballSim.js`, `DEAD_ZONE` et `laun
 
 ## Garde-fou
 
-`tests/reference.test.js` contient les valeurs relevées avant le refactoring. Si vous changez volontairement la physique, ces tests échoueront : mettez alors leurs valeurs à jour.
+`tests/reference.test.js` contient les valeurs relevées avant le refactoring. Si vous changez volontairement la physique, ces tests échoueront : mettez alors leurs valeurs à jour. Les relevés du driver y sont faits à 105 mph, sa vitesse d'origine (`DRIVER_MPH`).

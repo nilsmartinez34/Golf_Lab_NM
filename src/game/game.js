@@ -8,6 +8,7 @@ import { BallSim, STEP } from './ballSim.js';
 import { SwingInput } from './swingInput.js';
 import { Minimap } from './minimap.js';
 import { Round } from './round.js';
+import { courseById } from './courses.js';
 import { Hud } from './hud.js';
 import { StrikeBall } from './strikeBall.js';
 import { StanceSlider } from './stance.js';
@@ -15,6 +16,7 @@ import { Sound } from './audio.js';
 import { CLUBS, defaultAim, needleToError, powerToPin, previewShot, puttScale, readPutt, spinLoss, strike, suggest } from './shot.js';
 
 const GIMME = 3; // mètres
+const COURSE_KEY = 'golf_lab_nm_course'; // dernier parcours choisi
 const VIEWS = ['address', 'overview', 'green'];
 const $ = (id) => document.getElementById(id);
 /** Laisse l'écran se redessiner ; le délai couvre un onglet masqué. */
@@ -27,7 +29,7 @@ export class Game {
     constructor(canvas) {
         this.world = new World(canvas);
         this.rig = new CameraRig(this.world.camera);
-        this.round = new Round();
+        this.round = new Round(courseById(this.#lastCourse()));
         this.hud = new Hud();
         this.sound = new Sound();
         this.minimap = new Minimap($('minimap'));
@@ -51,6 +53,25 @@ export class Game {
     }
 
     // --- Cycle de vie ---
+
+    #lastCourse() {
+        try {
+            return localStorage.getItem(COURSE_KEY);
+        } catch {
+            return null; // stockage indisponible : premier parcours
+        }
+    }
+
+    /** Change de parcours ; la partie en cours sur l'autre reste enregistrée. */
+    setCourse(id) {
+        if (id === this.round.course.id) return;
+        this.round = new Round(courseById(id));
+        try {
+            localStorage.setItem(COURSE_KEY, id);
+        } catch {
+            // stockage indisponible : le choix vaut pour cette visite
+        }
+    }
 
     /** Décor vivant derrière l'accueil. */
     async attract() {
@@ -91,14 +112,14 @@ export class Game {
 
     /** Une seule préparation à la fois, même si l'on clique pendant celle de l'accueil. */
     async #ensureHole() {
-        while (this.loaded !== this.round.index) {
+        while (this.loaded !== this.round.hole) {
             this.loading ??= this.#loadHole().finally(() => { this.loading = null; });
             await this.loading;
         }
     }
 
     async #loadHole() {
-        const { hole, index } = this.round;
+        const { hole } = this.round;
         if (this.intent === 'play') this.hud.loading(`Trou ${hole.n}, ${hole.name}`);
         await nextPaint();
         const wind = { speed: Math.round(3 + Math.random() ** 1.6 * 25), heading: Math.random() * Math.PI * 2 };
@@ -108,7 +129,7 @@ export class Game {
         this.sim.place(0, 0);
         this.rig.setField(this.field);
         this.minimap.setField(this.field, this.world.trees);
-        this.loaded = index;
+        this.loaded = hole;
         this.world.vegetation.setFocus(0, 0);
         this.hud.loading(null);
     }
@@ -311,11 +332,10 @@ export class Game {
         let text;
         if (s.state === 'water') {
             round.addPenalty();
-            text = 'Dans l\'eau : un coup de pénalité, vous rejouez de la berge';
-            this.next = () => {
-                const drop = sim.dropPoint();
-                sim.place(drop.x, drop.z);
-            };
+            const drop = sim.dropPoint();
+            const same = Math.hypot(drop.x - this.from.x, drop.z - this.from.z) < 1;
+            text = `Dans l'eau : un coup de pénalité, vous rejouez ${same ? 'du même endroit' : 'de la berge'}`;
+            this.next = () => sim.place(drop.x, drop.z);
         } else if (s.state === 'out') {
             round.addPenalty();
             text = 'Hors limites : un coup de pénalité, vous rejouez du même endroit';

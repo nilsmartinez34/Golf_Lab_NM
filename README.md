@@ -1,7 +1,10 @@
 # Golf Lab NM
 
-Un jeu de golf 3D sur 18 trous (par 72) et trois modes de practice : swing, chip et putt.
-Neuf trous dans une forêt vallonnée, puis neuf links au bord de la mer : doglegs, doubles fairways, ruisseaux et falaises.
+Un jeu de golf 3D avec deux parcours de 18 trous, et trois modes de practice : swing, chip et putt.
+
+- **Pins et Falaises**, par 72, 6 665 m : neuf trous dans une forêt vallonnée, puis neuf links au bord de la mer.
+- **L'Archipel**, par 71, 5 826 m, pour joueurs experts : du target golf, d'île en île, avec beaucoup d'eau et de sable.
+
 Tout est en HTML, CSS et JavaScript, sans installation, sans compilation et sans connexion internet.
 
 ## Lancer le jeu
@@ -30,7 +33,13 @@ La marque rouge de la balle est l'endroit où le club la prend : elle règle l'a
 
 Au putting, le jeu affiche la distance et les deux pentes moyennes jusqu'au trou, sans calculer la visée. Règle AimPoint : du côté haut, 3,5 cm par mètre et par % de dévers (2°, un doigt bras tendu). Longueur : 8 % de plus par % de montée, de moins en descente, et 20 cm pour dépasser le trou. La visée se divise par ce même facteur de longueur.
 
-À moins de 3 m du trou, « Donner le putt » compte un coup. L'eau et le hors limites coûtent un coup de pénalité. La partie est conservée dans le navigateur.
+À moins de 3 m du trou, « Donner le putt » compte un coup. L'eau et le hors limites coûtent un coup de pénalité. La partie est conservée dans le navigateur, séparément pour chaque parcours.
+
+Au driver, 100 % de puissance correspond à 120 mph de vitesse de club.
+
+### Cartes de score
+
+Une partie de 18 trous terminée est enregistrée toute seule. « Mes cartes », à l'accueil, montre les cartes et permet de les copier dans un fichier ou d'en relire un. Les cartes sont liées au navigateur et à l'adresse du jeu : faites une copie de temps en temps, surtout avant de nettoyer les données de navigation.
 
 ## Organisation
 
@@ -45,21 +54,26 @@ src/game/               jeu 3D
 styles/                 app.css (accueil et jeu), practice.css
 tests/                  tests à ouvrir dans le navigateur
 vendor/                 Three.js r164
-documentation/          moteur physique en détail
+documentation/          architecture, modes de jeu, création de parcours, physique
 ```
 
 Dans `src/game/` :
 
-- **Règles et physique, sans affichage** : `course.js` (les 18 trous), `path.js` (tracé, courbes et contours), `holeField.js` (relief et natures de sol), `ballSim.js` (rebond, roulement, trou, eau, arbres), `shot.js` (du geste au coup), `round.js` (score et sauvegarde).
+- **Règles et physique, sans affichage** : `course.js` et `courseIslands.js` (les trous), `courses.js` (liste des parcours), `path.js` (tracé, courbes et contours), `holeField.js` (relief et natures de sol), `ballSim.js` (rebond, roulement, trou, eau, arbres), `shot.js` (du geste au coup), `round.js` (partie en cours), `cards.js` (cartes terminées).
 - **Décor** : `world.js`, `terrain.js`, `water.js`, `vegetation.js`, `sky.js`, `props.js`, `shade.js`, `textures.js`, `noise.js`.
 - **Jeu** : `game.js` (déroulement), `swingInput.js`, `strikeBall.js` (balle de frappe), `cameraRig.js`, `hud.js`, `minimap.js`, `audio.js`.
 
-Pour modifier un trou ou en ajouter un, tout se passe dans `src/game/course.js` : coudes, altitudes, dévers, côte, ruisseaux et bunkers s'y placent en mètres le long du trou.
+## Documentation
+
+- [Architecture et technologies](documentation/architecture.md)
+- [Modes de jeu, et comment les adapter](documentation/modes_de_jeu.md)
+- [Créer un parcours](documentation/creer_un_parcours.md)
+- [Moteur physique](documentation/moteur_physique.md)
 
 ## Tests
 
 Lancez `GolfLab.exe`, puis ouvrez `http://localhost:8130/tests/index.html`.
-`tests/world.html` permet de survoler librement les trous.
+`tests/parcours.html` dessine le plan de chaque trou et le fait jouer par un robot ; `tests/world.html` permet de survoler les trous.
 
 ## Recompiler le lanceur
 
@@ -72,4 +86,4 @@ powershell -ExecutionPolicy Bypass -File launcher\build.ps1
 ## Licences
 
 Three.js est distribué sous licence MIT : voir `vendor/three.LICENSE`.
-Les 18 trous sont des tracés originaux, dans l'esprit des parcours de forêt vallonnée et des links ; aucun trou réel n'est reproduit.
+Les 36 trous sont des tracés originaux, dans l'esprit des parcours de forêt vallonnée, des links et du target golf ; aucun trou réel n'est reproduit.

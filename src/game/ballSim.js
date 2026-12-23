@@ -417,7 +417,10 @@ export class BallSim {
         let { x, z } = this.lastDry;
         // Trou tout en porté : zone de drop de l'autre côté de l'eau
         const { drop } = field.hole;
-        if (drop && field.progress(x, z).s < drop[0]) return field.path.at(...drop);
+        const { s: dry } = field.progress(x, z);
+        if (drop && dry < drop[0]) return field.path.at(...drop);
+        // Première île manquée : la berge n'est que ronces, on rejoue du départ
+        if (field.shore !== null && dry < field.firstTarget && field.surfaceAt(this.start.x, this.start.z) === 'tee') return { x: this.start.x, z: this.start.z };
         const towards = Math.hypot(this.start.x - x, this.start.z - z) || 1;
         const ux = (this.start.x - x) / towards, uz = (this.start.z - z) / towards;
         for (let i = 0; i < towards; i++) {

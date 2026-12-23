@@ -17,13 +17,15 @@ const MARGIN_END = 80;
 const OUT_OF_BOUNDS = 14; // bande hors limites au bord de la grille
 const FAR = 999;
 const BEACH = 13; // largeur de sable
+const SHORE = 6; // trous en îles : mètres de rough entre le fairway et l'eau
 
 const LOW_SIDE = { front: [0, 1], back: [0, -1], left: [-1, 0], right: [1, 0] };
 
 /** Caractère du terrain : ondulation du fairway, relief alentour, petites bosses, dunes, collines au loin. */
 const LANDS = {
     forest: { roll: 2.3, wild: 9, fine: 0.32, rise: 5, dunes: 0, horizon: [16, 46] },
-    links: { roll: 1.5, wild: 3.2, fine: 0.5, rise: 0, dunes: 8.5, horizon: [4, 20] }
+    links: { roll: 1.5, wild: 3.2, fine: 0.5, rise: 0, dunes: 8.5, horizon: [4, 20] },
+    lagoon: { roll: 0.9, wild: 4.5, fine: 0.3, rise: 3, dunes: 0, horizon: [8, 26], trees: 0.6 } // trees : densité des bois
 };
 
 export class HoleField {
@@ -31,8 +33,10 @@ export class HoleField {
         this.hole = hole;
         this.links = hole.land === 'links';
         this.land = LANDS[hole.land];
-        const rng = makeRng(hole.n * 7919);
-        this.noise = makeNoise(hole.n * 104729);
+        this.seed = hole.seed ?? hole.n; // tirages du relief, des arbres et du ciel
+        this.shore = hole.islands ? hole.shore ?? SHORE : null;
+        const rng = makeRng(this.seed * 7919);
+        this.noise = makeNoise(this.seed * 104729);
 
         const { length } = hole;
         const path = this.path = new Path(hole);
@@ -53,6 +57,7 @@ export class HoleField {
         // --- Fairways : la ligne de jeu, et des routes secondaires ---
         this.fairwayStart = hole.from ?? (hole.par === 3 ? length - hole.green.d / 2 - 22 : 105);
         this.fairwayEnd = length - hole.green.d * 0.3;
+        this.firstTarget = Math.min(this.fairwayStart, length - hole.green.d / 2 - 8); // là où commence la première île
         this.routes = (hole.routes ?? []).map(({ line, half }) => ({ curve: this.#curve(line), half }));
 
         // --- Grilles ---
@@ -83,13 +88,13 @@ export class HoleField {
             let low = Infinity;
             for (let k = -d / 2; k <= d / 2; k += 10) low = Math.min(low, path.at(clamp(s + k, 0, length)).y);
             const r = lake.reach + 5;
-            return Object.assign(lake, { level: low - 1.1, bank: 24, box: { x0: lake.x - r, x1: lake.x + r, z0: lake.z - r, z1: lake.z + r } });
+            return Object.assign(lake, { level: hole.waterLevel ?? low - 1.1, bank: hole.islands ? 9 : 24, box: { x0: lake.x - r, x1: lake.x + r, z0: lake.z - r, z1: lake.z + r } });
         });
         for (const { line, width } of hole.creeks ?? []) {
             const bed = this.#curve(line);
             const low = Math.min(...line.map(([s]) => path.at(clamp(s, 0, length)).y));
             this.lakes.push({
-                box: bed.box, level: low - 1.3, bank: 11,
+                box: bed.box, level: hole.waterLevel ?? low - 1.3, bank: 11,
                 sd: (x, z) => (bed.isFar(x, z, 40) ? FAR : bed.distance(x, z) - width / 2)
             });
         }
@@ -136,7 +141,15 @@ export class HoleField {
     #seaDistance(x, z, s) {
         if (!this.coast) return FAR;
         const sd = this.coast.signed(x, z) + this.noise(x / 13, z / 13) * 2.4 + this.noise(x / 41, z / 41) * 4;
-        return Math.max(sd, 4.5 - s.green, 7 - s.tee);
+        return Math.max(sd, 4.5 - s.green, 7 - s.tee, this.#landReach(x, z, s));
+    }
+
+    /** Trous en îles : le fairway et les bunkers gardent une bande de terre, l'eau prend le reste. */
+    #landReach(x, z, s) {
+        if (this.shore === null) return -FAR;
+        let reach = this.shore + this.noise(x / 13, z / 13) * 1.2 - s.fairway;
+        for (const bunker of this.bunkers) reach = Math.max(reach, 4 - bunker.sd(x, z));
+        return reach;
     }
 
     /** Distances du point (x, z) à chaque contour, rangées dans `s`. */
@@ -166,9 +179,10 @@ export class HoleField {
         s.sea = this.#seaDistance(x, z, s);
         s.lake = null;
         s.lakeDistance = FAR;
+        const land = this.lakes.length ? this.#landReach(x, z, s) : -FAR;
         for (const lake of this.lakes) {
             const wobble = lake.bank > 15 ? noise(x / 16, z / 16) * 2.2 : noise(x / 10, z / 10) * 0.7;
-            const sd = Math.max(lake.sd(x, z) + wobble, 4.5 - s.green, 9 - s.tee);
+            const sd = Math.max(lake.sd(x, z) + wobble, 4.5 - s.green, 9 - s.tee, land);
             if (sd < s.lakeDistance) {
                 s.lakeDistance = sd;
                 s.lake = lake;
@@ -242,6 +256,9 @@ export class HoleField {
 
         // Green : pente générale, plateaux et légers mouvements
         if (s.green < 14) h = lerp(this.#greenHeight(x, z), h, smoothstep(1.5, 13, s.green));
+
+        // Îles : la rive tombe à pic, même au ras du green
+        if (this.shore !== null && s.lakeDistance < 0) h = Math.min(h, s.lake.level - Math.min(2.2, 0.3 - s.lakeDistance * 0.8));
 
         // Bunker : lèvre relevée et fond creusé
         if (s.bunker < 3) {

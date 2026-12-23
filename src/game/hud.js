@@ -1,12 +1,32 @@
 /**
  * Affichage du jeu : panneau de départ, vent, jauge, club, carte de score.
  */
-import { HOLES } from './course.js';
+import { COURSES, courseById } from './courses.js';
+import { cardDiff } from './cards.js';
 import { formatDiff } from './round.js';
 import { SURFACES } from './ballSim.js';
 import { DEAD_ZONE, MAX_POWER, attackAngle, clubRange, launchParams, needleToError, spinLoss } from './shot.js';
 
 const $ = (id) => document.getElementById(id);
+const dayOf = (card) => (card.date ? new Date(card.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : 'Date inconnue');
+
+/**
+ * Une carte en deux tableaux, aller et retour. Une case vide = trou à jouer.
+ * @param pick si donné, { index, names } : les numéros deviennent des boutons
+ */
+function cardTables({ scores, pars, lengths }, pick = null) {
+    const half = (from, to, label) => {
+        const cells = (list, fn) => list.slice(from, to).map((v, i) => fn(v, from + i)).join('');
+        const sum = (list) => list.slice(from, to).reduce((s, v) => s + v, 0);
+        const mark = (s, p) => (s === null ? '' : s < p ? 'under' : s > p ? 'over' : 'even');
+        const number = (i) => (pick ? `<button type="button" data-hole="${i}" ${i === pick.index ? 'aria-current="true"' : ''} aria-label="Jouer le trou ${i + 1}, ${pick.names[i]}">${i + 1}</button>` : i + 1);
+        return `<table class="card"><thead><tr><th scope="row">Trou</th>${cells(pars, (_, i) => `<th scope="col">${number(i)}</th>`)}<th scope="col">${label}</th></tr></thead>
+            <tbody><tr><th scope="row">Mètres</th>${cells(lengths, (v) => `<td>${v}</td>`)}<td>${sum(lengths)}</td></tr>
+            <tr><th scope="row">Par</th>${cells(pars, (v) => `<td>${v}</td>`)}<td>${sum(pars)}</td></tr>
+            <tr class="mine"><th scope="row">Score</th>${cells(scores, (s, i) => `<td class="${mark(s, pars[i])}"><span>${s ?? ''}</span></td>`)}<td>${sum(scores) || ''}</td></tr></tbody></table>`;
+    };
+    return half(0, 9, 'Aller') + half(9, 18, 'Retour');
+}
 const metres = (v) => (v < 10 ? v.toFixed(1).replace('.', ',') : `${Math.round(v)}`);
 
 // Arc du swing, dans les unités du dessin : bas de l'arc au centre, extrémités relevées
@@ -175,7 +195,7 @@ export class Hud {
         const { diff } = round.totals();
         $('hole-result').textContent = name;
         $('hole-detail').textContent = `${strokes} coup${strokes > 1 ? 's' : ''} sur ce par ${hole.par}. Total de la partie : ${formatDiff(diff)}.`;
-        $('hole-next').textContent = round.nextIndex() === null ? 'Voir la carte' : `Aller au trou ${HOLES[round.nextIndex()].n}`;
+        $('hole-next').textContent = round.nextIndex() === null ? 'Voir la carte' : `Aller au trou ${round.course.holes[round.nextIndex()].n}`;
         const dialog = $('dlg-hole');
         $('hole-next').onclick = () => {
             dialog.close();
@@ -186,19 +206,17 @@ export class Hud {
     }
 
     showCard(round, onPick) {
-        const half = (from, to, label) => {
-            const cells = (fn) => HOLES.slice(from, to).map(fn).join('');
-            const t = round.totals(from, to);
-            const par = HOLES.slice(from, to).reduce((s, h) => s + h.par, 0);
-            const mark = (s, p) => (s === null ? '' : s < p ? 'under' : s > p ? 'over' : 'even');
-            return `<table class="card"><thead><tr><th scope="row">Trou</th>${cells((h, i) => `<th scope="col"><button type="button" data-hole="${from + i}" ${from + i === round.index ? 'aria-current="true"' : ''} aria-label="Jouer le trou ${h.n}, ${h.name}">${h.n}</button></th>`)}<th scope="col">${label}</th></tr></thead>
-                <tbody><tr><th scope="row">Mètres</th>${cells((h) => `<td>${h.length}</td>`)}<td>${HOLES.slice(from, to).reduce((s, h) => s + h.length, 0)}</td></tr>
-                <tr><th scope="row">Par</th>${cells((h) => `<td>${h.par}</td>`)}<td>${par}</td></tr>
-                <tr class="mine"><th scope="row">Score</th>${cells((h, i) => { const s = round.scores[from + i]; return `<td class="${mark(s, h.par)}"><span>${s ?? ''}</span></td>`; })}<td>${t.strokes || ''}</td></tr></tbody></table>`;
-        };
+        const { holes, name } = round.course;
         const all = round.totals();
-        $('card-body').innerHTML = `${half(0, 9, 'Aller')}${half(9, 18, 'Retour')}
-            <p class="card-total">${all.played ? `${all.strokes} coups en ${all.played} trou${all.played > 1 ? 's' : ''}, soit ${formatDiff(all.diff)}` : 'Aucun trou terminé pour le moment'}</p>`;
+        $('card-title').textContent = name;
+        $('card-body').innerHTML = cardTables(
+            { scores: round.scores, pars: holes.map((h) => h.par), lengths: holes.map((h) => h.length) },
+            { index: round.index, names: holes.map((h) => h.name) }
+        );
+        $('card-total').textContent = all.played ? `${all.strokes} coups en ${all.played} trou${all.played > 1 ? 's' : ''}, soit ${formatDiff(all.diff)}` : 'Aucun trou terminé pour le moment';
+        $('card-note').textContent = !round.finished ? 'Choisissez un numéro de trou pour aller le jouer directement.'
+            : round.archived ? 'Partie terminée. La carte est enregistrée : retrouvez-la à l\'accueil, dans « Mes cartes ».'
+                : 'Partie terminée, mais le navigateur a refusé d\'enregistrer la carte.';
         const dialog = $('dlg-card');
         $('card-body').querySelectorAll('[data-hole]').forEach((b) => {
             b.onclick = () => {
@@ -209,6 +227,54 @@ export class Hud {
         dialog.showModal();
     }
 
+    /** Cartes enregistrées : liste à déplier, copie dans un fichier et relecture. */
+    showCards(cards, onChange = () => {}) {
+        const dialog = $('dlg-cards');
+        const render = (note = '') => {
+            const list = cards.all();
+            const best = COURSES.map(({ id, name }) => ({ name, card: cards.best(id) })).filter(({ card }) => card)
+                .map(({ name, card }) => `${name} : ${formatDiff(cardDiff(card))}`);
+            $('cards-best').textContent = best.length ? `Record. ${best.join('. ')}.` : 'Aucune carte pour le moment. Elle s\'enregistre toute seule quand les dix-huit trous sont joués.';
+            $('cards-note').textContent = note;
+            $('cards-export').disabled = !list.length;
+            $('cards-list').replaceChildren(...list.map((card) => {
+                const item = document.createElement('details');
+                const strokes = card.scores.reduce((s, v) => s + v, 0);
+                item.innerHTML = `<summary><strong></strong><span></span><b></b></summary><div class="card-scroll">${cardTables(card)}</div><button type="button" class="btn-plain">Supprimer cette carte</button>`;
+                item.querySelector('strong').textContent = courseById(card.course).name;
+                item.querySelector('span').textContent = dayOf(card);
+                item.querySelector('b').textContent = `${strokes} (${formatDiff(strokes - card.pars.reduce((s, v) => s + v, 0))})`;
+                const remove = item.querySelector('.btn-plain');
+                remove.onclick = () => {
+                    if (!remove.dataset.sure) { // un second clic confirme
+                        remove.dataset.sure = 'oui';
+                        remove.textContent = 'Supprimer définitivement ?';
+                        return;
+                    }
+                    render(cards.remove(card.id) ? 'Carte supprimée.' : 'Le navigateur a refusé la suppression.');
+                    onChange();
+                };
+                return item;
+            }));
+        };
+        $('cards-export').onclick = () => {
+            const url = URL.createObjectURL(new Blob([cards.toFile()], { type: 'application/json' }));
+            Object.assign(document.createElement('a'), { href: url, download: `golf-lab-cartes-${new Date().toISOString().slice(0, 10)}.json` }).click();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        };
+        $('cards-import').onclick = () => $('cards-file').click();
+        $('cards-file').onchange = async (e) => {
+            const [file] = e.target.files;
+            e.target.value = '';
+            if (!file) return;
+            const added = cards.fromFile(await file.text());
+            render(added === null ? 'Ce fichier ne contient pas de cartes Golf Lab, ou le navigateur a refusé de les enregistrer.'
+                : added ? `${added} carte${added > 1 ? 's' : ''} ajoutée${added > 1 ? 's' : ''}.` : 'Toutes les cartes de ce fichier sont déjà là.');
+            onChange();
+        };
+        render();
+        dialog.showModal();
+    }
     showHelp() { $('dlg-help').showModal(); }
 
     loading(text) {

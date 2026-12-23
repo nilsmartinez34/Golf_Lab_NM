@@ -22,10 +22,12 @@
     <!-- ACCUEIL -->
     <main id="home" class="home">
         <h1>Golf Lab NM</h1>
-        <p class="home-lead">Dix-huit trous à jouer en 3D, avec la même physique de balle que le practice.</p>
+        <p class="home-lead">Deux parcours de dix-huit trous en 3D, avec la même physique de balle que le practice.</p>
+        <div class="home-courses" id="home-courses" role="group" aria-label="Parcours"></div>
         <nav class="home-actions" aria-label="Modes de jeu">
-            <button type="button" class="btn btn-main" id="home-play">Jouer le parcours</button>
+            <button type="button" class="btn btn-main" id="home-play">Jouer ce parcours</button>
             <button type="button" class="btn" id="home-new" hidden>Nouvelle partie</button>
+            <button type="button" class="btn" id="home-cards">Mes cartes</button>
             <button type="button" class="btn" data-practice="swing">Swing</button>
             <button type="button" class="btn" data-practice="chip">Chip</button>
             <button type="button" class="btn" data-practice="putt">Putt</button>
@@ -150,10 +152,25 @@
     </dialog>
 
     <dialog id="dlg-card" class="sheet sheet-wide">
-        <h2>Carte de score</h2>
+        <h2 id="card-title"></h2>
         <div id="card-body" class="card-scroll"></div>
-        <p class="note">Choisissez un numéro de trou pour aller le jouer directement.</p>
+        <p id="card-total" class="card-total"></p>
+        <p id="card-note" class="note"></p>
         <button type="button" class="btn btn-main" data-close>Fermer</button>
+    </dialog>
+
+    <dialog id="dlg-cards" class="sheet sheet-wide">
+        <h2>Mes cartes</h2>
+        <p id="cards-best"></p>
+        <div id="cards-list" class="cards-list"></div>
+        <p id="cards-note" class="note" role="status"></p>
+        <p class="note">Les cartes restent sur ce poste, dans ce navigateur. Copiez-les dans un fichier pour les garder si vous videz ses données ou changez de poste.</p>
+        <div class="sheet-actions">
+            <button type="button" class="btn btn-main" data-close>Fermer</button>
+            <button type="button" class="btn" id="cards-export">Copier dans un fichier</button>
+            <button type="button" class="btn" id="cards-import">Relire un fichier</button>
+            <input type="file" id="cards-file" accept=".json,application/json" hidden>
+        </div>
     </dialog>
 
     <dialog id="dlg-help" class="sheet">
