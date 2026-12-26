@@ -40,6 +40,12 @@ for (const course of COURSES.filter(({ id }) => !only || id === only)) {
             expect(Math.min(...holes.map((h) => h.si))).toBe(1);
             expect(Math.max(...holes.map((h) => h.si))).toBe(18);
         });
+        if (course.id === 'sawgrass' || course.id === 'augusta') {
+            test('les greens ont la vitesse du parcours', () => {
+                const stimp = course.id === 'sawgrass' ? 13 : 14;
+                expect(holes.every((hole) => hole.green.stimp === stimp)).toBe(true);
+            });
+        }
         for (const hole of holes) {
             test(`trou ${hole.n} : départ, drapeau et bunkers bien placés`, () => {
                 const field = fieldOf(hole);

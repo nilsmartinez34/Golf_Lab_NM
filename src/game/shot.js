@@ -2,7 +2,7 @@
  * Du geste au coup : clubs, effets du lie, puissance conseillée. Sans affichage.
  */
 import { PhysicsEngine, GOLF_BAG } from '../physics/PhysicsEngine.js';
-import { BallSim, SURFACES, runShot } from './ballSim.js';
+import { BallSim, SURFACES, greenStimp, runShot } from './ballSim.js';
 
 const LABELS = {
     Dr: 'Driver', '3W': 'Bois 3', '4i': 'Fer 4', '5i': 'Fer 5', '6i': 'Fer 6', '7i': 'Fer 7',
@@ -72,7 +72,7 @@ export function attackAngle(club, attack, surface) {
 export const needleRate = (power) => 1.3 + 3.3 * Math.max(0, power);
 
 /** Échelle de la jauge de putting, en mètres : un peu plus que la distance au trou. */
-export const puttScale = (distance) => Math.max(4, Math.ceil(distance * 1.7));
+export const puttScale = (distance, stimp = 10) => Math.max(4, Math.ceil(distance * 1.7)) * stimp / 10;
 
 export function strike(sim, shot, wind) {
     if (shot.type === 'putt') sim.putt(shot.power * shot.scale, shot.aim + (shot.error ?? 0) * 0.03);
@@ -191,7 +191,7 @@ export function suggest(field, ball, surface) {
 }
 
 /**
- * Lecture d'un putt : distance et pentes moyennes de la ligne balle-trou, en %.
+ * Lecture d'un putt : distance, stimp et pentes moyennes de la ligne balle-trou, en %.
  * climb > 0 : ça monte ; tilt > 0 : ça penche vers la droite.
  */
 export function readPutt(field, from) {
@@ -206,7 +206,7 @@ export function readPutt(field, from) {
         climb += g.x * ux + g.z * uz;
         tilt += g.x * uz - g.z * ux;
     }
-    return { distance, climb: climb / SAMPLES * 100, tilt: tilt / SAMPLES * 100 };
+    return { distance, climb: climb / SAMPLES * 100, tilt: tilt / SAMPLES * 100, stimp: greenStimp(field) };
 }
 
 /** Puissance amenant la balle à hauteur du drapeau, sans vent ; null si hors de portée. */

@@ -38,6 +38,18 @@ describe('Balle', () => {
             expect(Math.abs(runShot(sim).total - distance)).toBeLessThan(0.05);
         }
     });
+    test('un green plus rapide allonge le putt à puissance égale', () => {
+        const roll = (stimp) => {
+            const field = flatField('green');
+            field.hole.green.stimp = stimp;
+            const sim = new BallSim(field);
+            sim.place(0, 0);
+            const shot = { type: 'putt', power: 0.5, scale: puttScale(5, stimp), aim: 0 };
+            strike(sim, shot, null);
+            return runShot(sim).total;
+        };
+        expect(roll(14)).toBeGreaterThan(roll(10) * 1.3);
+    });
     test('un putt droit et bien dosé tombe, un putt trop fort passe', () => {
         const field = flatField('green');
         field.pin = { x: 0, y: 0, z: -3 };
@@ -198,17 +210,21 @@ describe('Lecture de putt', () => {
         expect(read.tilt).toBeCloseTo(1.5, 5);
         expect(readPutt(tilted(-2, -1.5, 5), { x: 0, z: 0 }).tilt).toBeCloseTo(-1.5, 5);
     });
-    test('la règle AimPoint donnée dans l\'aide rentre le putt', () => {
-        for (const distance of [2, 4, 6]) {
-            for (const climb of [-2, 0, 2]) {
-                for (const tilt of [-2.5, -1, 1, 2.5]) {
-                    const f = tilted(climb, tilt, distance);
-                    const read = readPutt(f, { x: 0, z: 0 });
-                    const factor = 1 + 0.08 * read.climb;
-                    const sim = new BallSim(f, []);
-                    sim.place(0, 0);
-                    sim.putt((read.distance + 0.2) * factor, -0.035 * read.tilt / factor);
-                    expect(runShot(sim).state).toBe('holed');
+    test('la règle AimPoint adaptée au stimp rentre le putt', () => {
+        for (const stimp of [10, 13, 14]) {
+            for (const distance of [2, 4, 6]) {
+                for (const climb of [-2, 0, 2]) {
+                    for (const tilt of [-2.5, -1, 1, 2.5]) {
+                        const f = tilted(climb, tilt, distance);
+                        f.hole.green.stimp = stimp;
+                        const read = readPutt(f, { x: 0, z: 0 });
+                        const factor = 1 + 0.08 * read.climb;
+                        const speed = Math.sqrt(read.stimp / 10);
+                        const sim = new BallSim(f, []);
+                        sim.place(0, 0);
+                        sim.putt((read.distance + 0.2) * factor * speed, -0.035 * read.tilt / factor);
+                        expect(runShot(sim).state).toBe('holed');
+                    }
                 }
             }
         }

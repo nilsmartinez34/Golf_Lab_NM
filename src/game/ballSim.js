@@ -40,6 +40,9 @@ function turfRestitution(vn) {
     return vn < 20 ? 0.51 - 0.0375 * vn + 0.000903 * vn * vn : 0.12;
 }
 
+/** Stimp du green d'un trou : 10 par défaut. */
+export const greenStimp = (field) => field.hole?.green?.stimp ?? 10;
+
 /**
  * @param field  HoleField du trou
  * @param trees  [{x, z, y, trunkR, trunkH, crownY, crownR, crownH}] ou []
@@ -81,9 +84,15 @@ export class BallSim {
         this.spin = { x: s * back + c * side, z: -c * back + s * side };
     }
 
+    /** Stimp du green du trou courant : 10 par défaut, 13+ sur Sawgrass et Augusta. */
+    #greenStimp() { return greenStimp(this.field); }
+
+    /** Résistance au roulement du green selon son stimp (mu ≈ 1.3 / stimp). */
+    #greenRoll() { return SURFACES.green.roll * 10 / this.#greenStimp(); }
+
     /** Putt : vitesse initiale donnant `distance` mètres sur green plat. */
     putt(distance, aim) {
-        const v = Math.sqrt(2 * SURFACES.green.roll * G * Math.max(distance, 0.05));
+        const v = Math.sqrt(2 * this.#greenRoll() * G * Math.max(distance, 0.05));
         this.aim = aim;
         this.#begin('roll');
         this.vel = { x: Math.sin(aim) * v, y: 0, z: -Math.cos(aim) * v };
@@ -249,6 +258,8 @@ export class BallSim {
         const g = field.gradientAt(pos.x, pos.z);
         const speed = Math.hypot(vel.x, vel.z);
         let { roll } = SURFACES[surface];
+        // Sur la surface green, la friction suit le stimp du trou (Sawgrass, Augusta)
+        if (surface === 'green') roll = this.#greenRoll();
         // Sur la paroi d'un bunker, le sable s'éboule : la balle redescend au fond
         if (surface === 'bunker' && Math.hypot(g.x, g.z) > 0.32) roll = 0.25;
         const slope = Math.hypot(g.x, g.z);

@@ -20,6 +20,7 @@ export const HOLES = [
         width: [[105, 15], [240, 16], [407, 14]],
         green: { w: 32, d: 28, tiers: 2, slope: 2.6, dir: 'front' }, pin: [4, -3],
         bunkers: [[250, 20, 13, 18], [390, -17, 11, 14]],
+        creeks: [{ line: [[180, -110], [220, -70], [250, -35], [280, 20], [330, 80]], width: 8 }],
         water: [[320, -42, 34, 60]],
         trees: [[180, 28, 'pine', 1.2]],
         advice: 'Le fairway monte doucement après le virage. Les pins et le lac à gauche encadrent la ligne.'
@@ -31,7 +32,9 @@ export const HOLES = [
         width: [[105, 14], [260, 16], [400, 14], [535, 13]],
         green: { w: 33, d: 29, tiers: 2, slope: 2.7, dir: 'front' }, pin: [-5, -4],
         bunkers: [[270, 20, 14, 20], [515, -16, 11, 15]],
+        creeks: [{ line: [[180, -110], [220, -70], [250, -35], [280, 20], [330, 80]], width: 8 }],
         water: [[370, 44, 38, 70]],
+        trees: [[180, 30, 'pine', 1.3]],
         advice: 'Un par 5 long qui descend puis remonte. La ligne prudente laisse un approach plus court.'
     },
     {
@@ -41,7 +44,9 @@ export const HOLES = [
         width: [[105, 14], [180, 15], [320, 13]],
         green: { w: 30, d: 26, tiers: 2, slope: 2.4, dir: 'left' }, pin: [-4, -3],
         bunkers: [[190, -16, 12, 16], [300, 15, 10, 13]],
+        creeks: [{ line: [[115, -100], [125, -45], [130, 0], [135, 45], [145, 100]], width: 8 }],
         water: [[245, 38, 32, 52]],
+        trees: [[180, 28, 'pine', 1.2]],
         advice: 'Le green penche à gauche. Ne forcez pas le bunker droit pour gagner quelques mètres.'
     },
     {
@@ -60,13 +65,16 @@ export const HOLES = [
         routes: [{ line: [[130, 5], [190, 24], [260, 30], [340, 18], [410, 5]], half: 8 }],
         green: { w: 31, d: 28, tiers: 2, slope: 3, dir: 'back' }, pin: [5, 3],
         bunkers: [[250, 20, 13, 18], [435, -15, 11, 14]],
+        creeks: [{ line: [[180, -110], [220, -70], [250, -35], [280, 20], [330, 80]], width: 8 }],
         water: [[330, -42, 36, 62]],
+        trees: [[200, 30, 'pine', 1.3]],
         advice: 'La route intérieure raccourcit le trou, mais le green fuit vers l’arrière.'
     },
     {
         n: 6, name: 'Le Genévrier', par: 3, si: 18, length: 165, land: 'forest',
         rise: [[0, 24], [80, 16], [165, 20]],
         green: { w: 28, d: 25, tiers: 2, slope: 2.6, dir: 'front' }, pin: [3, -2],
+        creeks: [{ line: [[85, -100], [95, -45], [100, 0], [105, 45], [115, 100]], width: 8 }],
         bunkers: [[145, -12, 10, 12], [147, 12, 10, 12]],
         water: [[90, 38, 30, 48]],
         trees: [[100, 25, 'pine', 1.1]],
@@ -79,7 +87,9 @@ export const HOLES = [
         width: [[105, 14], [220, 15], [330, 13], [411, 12]],
         green: { w: 29, d: 27, tiers: 2, slope: 2.5, dir: 'right' }, pin: [5, -4],
         bunkers: [[230, -17, 12, 16], [390, 15, 10, 14]],
+        creeks: [{ line: [[180, -100], [220, -60], [260, -30], [290, 10], [330, 70]], width: 8 }],
         water: [[300, 42, 34, 60]],
+        trees: [[180, 30, 'pine', 1.2]],
         advice: 'Le virage à droite ouvre le green. Le rough haut punit les coups trop larges.'
     },
     {
@@ -89,7 +99,9 @@ export const HOLES = [
         width: [[105, 14], [250, 16], [390, 14], [521, 13]],
         green: { w: 34, d: 30, tiers: 3, slope: 2.8, dir: 'front' }, pin: [-5, -4],
         bunkers: [[260, 20, 13, 20], [500, -16, 11, 15]],
+        creeks: [{ line: [[180, -100], [220, -60], [270, -35], [320, -10], [380, 50]], width: 7 }],
         water: [[350, -44, 38, 72]],
+        trees: [[200, 30, 'pine', 1.3]],
         advice: 'Deux virages et trois plateaux sur le green. Choisissez votre position avant le dernier coup.'
     },
     {
@@ -99,7 +111,9 @@ export const HOLES = [
         width: [[105, 14], [210, 15], [330, 13], [421, 12]],
         green: { w: 31, d: 27, tiers: 2, slope: 2.6, dir: 'front' }, pin: [4, -3],
         bunkers: [[220, -17, 12, 16], [400, 15, 10, 14]],
+        creeks: [{ line: [[180, -110], [220, -70], [250, -35], [280, 20], [330, 80]], width: 8 }],
         water: [[310, 42, 34, 60]],
+        trees: [[180, 30, 'pine', 1.2]],
         advice: 'Le fairway se resserre avant le green. L’eau à droite demande une ligne contrôlée.'
     },
     {
@@ -109,6 +123,7 @@ export const HOLES = [
         width: [[105, 14], [230, 15], [360, 13], [453, 12]],
         green: { w: 30, d: 28, tiers: 2, slope: 2.7, dir: 'back' }, pin: [-4, 3],
         bunkers: [[240, 18, 12, 16], [435, -15, 11, 14]],
+        creeks: [{ line: [[180, -110], [220, -70], [250, -35], [280, 20], [330, 80]], width: 8 }],
         water: [[340, -42, 36, 64]],
         advice: 'Le green fuit vers l’arrière. Un approach trop puissant peut dépasser le drapeau.'
     },
@@ -148,6 +163,7 @@ export const HOLES = [
         width: [[105, 14], [200, 15], [320, 13], [402, 12]],
         green: { w: 29, d: 27, tiers: 2, slope: 2.6, dir: 'left' }, pin: [-5, -3],
         bunkers: [[210, -17, 12, 16], [385, 15, 10, 14]],
+        creeks: [{ line: [[180, -110], [220, -70], [250, -35], [280, 20], [330, 80]], width: 8 }],
         water: [[300, 40, 34, 58]],
         advice: 'Le green penche à gauche. Le bunker droit protège la ligne la plus directe.'
     },
@@ -158,6 +174,7 @@ export const HOLES = [
         width: [[105, 14], [240, 16], [380, 14], [503, 13]],
         green: { w: 33, d: 30, tiers: 3, slope: 3, dir: 'front' }, pin: [5, -4],
         bunkers: [[250, -18, 13, 18], [485, 16, 11, 15]],
+        creeks: [{ line: [[180, -110], [220, -70], [270, -35], [320, -10], [380, 50]], width: 8 }],
         water: [[350, 44, 38, 70]],
         advice: 'Un par 5 vallonné avec trois plateaux. La position du second coup compte plus que la distance.'
     },
@@ -165,6 +182,7 @@ export const HOLES = [
         n: 16, name: 'Le Cercis', par: 3, si: 14, length: 155, land: 'forest',
         rise: [[0, 26], [70, 18], [155, 22]],
         green: { w: 28, d: 25, tiers: 2, slope: 2.8, dir: 'back' }, pin: [3, 2],
+        creeks: [{ line: [[85, -100], [95, -45], [100, 0], [105, 45], [115, 100]], width: 8 }],
         bunkers: [[135, -12, 10, 12], [137, 12, 10, 12]],
         water: [[85, -38, 30, 48]],
         trees: [[90, 26, 'pine', 1.2]],
@@ -177,6 +195,7 @@ export const HOLES = [
         width: [[105, 14], [210, 15], [320, 13], [402, 12]],
         green: { w: 29, d: 28, tiers: 2, slope: 3, dir: 'right' }, pin: [5, -4],
         bunkers: [[220, 18, 12, 16], [385, -15, 11, 14]],
+        creeks: [{ line: [[180, -110], [220, -70], [250, -35], [280, 20], [330, 80]], width: 8 }],
         water: [[300, -42, 36, 62]],
         advice: 'Le virage à gauche cache le green. L’eau à gauche et le sable à droite ferment les deux issues.'
     },
@@ -187,10 +206,11 @@ export const HOLES = [
         width: [[105, 14], [200, 15], [330, 13], [425, 12]],
         green: { w: 31, d: 29, tiers: 2, slope: 2.8, dir: 'back' }, pin: [-4, 3],
         bunkers: [[210, 18, 12, 16], [405, -15, 11, 14]],
+        creeks: [{ line: [[180, -110], [220, -70], [250, -35], [280, 20], [330, 80]], width: 8 }],
         water: [[300, -42, 36, 62]],
         trees: [[340, 30, 'pine', 1.1]],
         advice: 'Le dernier trou demande un approach maîtrisé : le green fuit et l’eau reste à gauche.'
     }
-].map((hole) => ({ ...hole, seed: FIRST_SEED + hole.n }));
+].map((hole) => ({ ...hole, green: { ...hole.green, stimp: 14 }, seed: FIRST_SEED + hole.n }));
 
 export const COURSE_PAR = HOLES.reduce((sum, hole) => sum + hole.par, 0);

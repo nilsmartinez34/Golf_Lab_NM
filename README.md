@@ -4,7 +4,7 @@ Un jeu de golf 3D avec quatre parcours de 18 trous, et trois modes de practice :
 
 - **Pins et Falaises**, par 72, 6 665 m : neuf trous dans une forêt vallonnée, puis neuf links au bord de la mer.
 - **L'Archipel**, par 71, 5 826 m, pour joueurs experts : du target golf, d'île en île, avec beaucoup d'eau et de sable.
-- **Sawgrass Stadium — Inspiré**, par 72, 6 076 m : un parcours original inspiré du Stadium Course, entre marais, sable et green îlot.
+- **Sawgrass Stadium — Inspiré**, par 72, 6 285 m : un parcours original inspiré du Stadium Course, entre marais, sable et green îlot.
 - **Augusta National — Inspiré**, par 72, 6 907 m : un parcours original dans une forêt de pins et d’azalées, avec dénivelés et ruisseaux.
 
 Tout est en HTML, CSS et JavaScript, sans installation, sans compilation et sans connexion internet.
@@ -33,7 +33,7 @@ Sur la jauge, le fanion jaune indique la force pour atteindre le drapeau, sans v
 
 La marque rouge de la balle est l'endroit où le club la prend : elle règle l'angle d'attaque et l'effet. En bas, la balle part plus bas avec beaucoup de backspin : un sand ou un lob wedge plein, joué du fairway, recule alors sur le green. Dans le rough, l'herbe mange le spin.
 
-Au putting, le jeu affiche la distance et les deux pentes moyennes jusqu'au trou, sans calculer la visée. Règle AimPoint : du côté haut, 3,5 cm par mètre et par % de dévers (2°, un doigt bras tendu). Longueur : 8 % de plus par % de montée, de moins en descente, et 20 cm pour dépasser le trou. La visée se divise par ce même facteur de longueur.
+Au putting, le jeu affiche la distance, le stimp et les deux pentes moyennes jusqu'au trou, sans calculer la visée. Règle AimPoint : du côté haut, 3,5 cm par mètre et par % de dévers (2°, un doigt bras tendu). Longueur : ajoutez 20 cm pour dépasser le trou, appliquez 8 % de plus par % de montée (moins en descente), puis multipliez par `sqrt(stimp / 10)`. La visée se divise par le facteur de montée, pas par le facteur de stimp. Les greens sont à stimp 10 par défaut, 13 à Sawgrass et 14 à Augusta.
 
 À moins de 3 m du trou, « Donner le putt » compte un coup. L'eau et le hors limites coûtent un coup de pénalité. La partie est conservée dans le navigateur, séparément pour chaque parcours.
 

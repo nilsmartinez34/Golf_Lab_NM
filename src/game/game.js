@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { World } from './world.js';
 import { CameraRig } from './cameraRig.js';
-import { BallSim, STEP } from './ballSim.js';
+import { BallSim, STEP, greenStimp } from './ballSim.js';
 import { SwingInput } from './swingInput.js';
 import { Minimap } from './minimap.js';
 import { Round } from './round.js';
@@ -160,7 +160,7 @@ export class Game {
         const { pos } = this.sim;
         const surface = this.field.surfaceAt(pos.x, pos.z);
         Object.assign(this.shot, suggest(this.field, pos, surface), { surface });
-        this.shot.scale = puttScale(this.#pinDistance());
+        this.shot.scale = puttScale(this.#pinDistance(), greenStimp(this.field));
         this.shot.aim = defaultAim(this.field, pos, this.shot);
         this.strikeBall.set(0, 0);
         this.stance.set(0);

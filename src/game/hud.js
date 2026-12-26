@@ -114,7 +114,7 @@ export class Hud {
     setPutt(read) {
         $('hud-slopes').hidden = !read;
         $('hud-drop').hidden = $('hud-wind').hidden = Boolean(read);
-        $('hud-distance').textContent = read ? `${read.distance.toFixed(1).replace('.', ',')} m` : this.distance;
+        $('hud-distance').textContent = read ? `${read.distance.toFixed(1).replace('.', ',')} m · stimp ${read.stimp}` : this.distance;
         if (!read) return;
         const slope = (value, up, down, flat, angles, id) => {
             const percent = Math.abs(value).toFixed(1).replace('.', ',');

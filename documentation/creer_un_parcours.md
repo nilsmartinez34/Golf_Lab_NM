@@ -86,6 +86,7 @@ Tout se mesure le long du trou, en mètres :
 | `dir` | côté bas : `front` (vers le joueur, retient la balle), `back` (fuyant), `left`, `right` |
 | `turn` | orientation en degrés, pour un green en biais (facultatif) |
 | `bowl` | hauteur de la cuvette qui l'entoure, en mètres (facultatif) |
+| `stimp` | vitesse du green : 10 par défaut, 13 à Sawgrass et 14 à Augusta (facultatif) |
 
 ### Sable
 
