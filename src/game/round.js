@@ -1,6 +1,8 @@
 /**
  * Partie en cours sur un parcours : trou, coups, pénalités, score. Sauvegardée dans le navigateur.
  * Au dernier trou, la carte rejoint celles de cards.js.
+ *
+ * Supporte les modes de jeu : normal (18 trous), aller (1-9), retour (10-18).
  */
 import { Cards } from './cards.js';
 
@@ -20,6 +22,7 @@ export class Round {
         this.course = course;
         this.storage = storage;
         this.cards = new Cards(storage);
+        this.playRange = { start: 0, end: course.holes.length }; // plage de trous joués
         this.reset();
         try {
             const saved = JSON.parse(storage.getItem(course.storage));
@@ -27,6 +30,7 @@ export class Round {
                 this.index = saved.index;
                 this.scores = saved.scores.map((s) => (Number.isInteger(s) && s > 0 ? s : null));
                 this.archived = saved.archived === true;
+                if (saved.playRange) this.playRange = saved.playRange;
             }
         } catch {
             // sauvegarde absente ou illisible : nouvelle partie
@@ -43,7 +47,7 @@ export class Round {
     }
 
     reset() {
-        this.index = 0;
+        this.index = this.playRange.start;
         this.scores = this.course.holes.map(() => null);
         this.archived = false;
         this.strokes = 0;
@@ -51,15 +55,35 @@ export class Round {
 
     save() {
         try {
-            this.storage.setItem(this.course.storage, JSON.stringify({ index: this.index, scores: this.scores, archived: this.archived }));
+            this.storage.setItem(this.course.storage, JSON.stringify({ 
+                index: this.index, 
+                scores: this.scores, 
+                archived: this.archived,
+                playRange: this.playRange
+            }));
         } catch {
             // stockage indisponible : la partie continue en mémoire
         }
     }
 
     get hole() { return this.course.holes[this.index]; }
-    get started() { return this.scores.some((s) => s !== null); }
-    get finished() { return this.scores.every((s) => s !== null); }
+    get started() { return this.scores.some((s, i) => s !== null && i >= this.playRange.start && i < this.playRange.end); }
+    get finished() { 
+        // Seuls les trous dans la plage de jeu comptent
+        for (let i = this.playRange.start; i < this.playRange.end; i++) {
+            if (this.scores[i] === null) return false;
+        }
+        return true;
+    }
+
+    /** Définit la plage de trous à jouer (0-18 pour normal, 0-9 pour aller, 9-18 pour retour) */
+    setPlayRange(start, end) {
+        this.playRange = { start, end };
+        if (this.index < start || this.index >= end) {
+            this.index = start;
+        }
+        this.save();
+    }
 
     goTo(index) {
         this.index = index;
@@ -77,16 +101,18 @@ export class Round {
         return scoreName(this.strokes, this.hole.par);
     }
 
-    /** Trou suivant encore à jouer, ou null si la carte est pleine. */
+    /** Trou suivant encore à jouer dans la plage, ou null si la carte est pleine. */
     nextIndex() {
-        for (let k = 1; k <= this.scores.length; k++) {
-            const i = (this.index + k) % this.scores.length;
+        const { start, end } = this.playRange;
+        const rangeLength = end - start;
+        for (let k = 1; k <= rangeLength; k++) {
+            const i = start + ((this.index - start + k) % rangeLength);
             if (this.scores[i] === null) return i;
         }
         return null;
     }
 
-    totals(from = 0, to = this.scores.length) {
+    totals(from = this.playRange.start, to = this.playRange.end) {
         let strokes = 0, par = 0, played = 0;
         for (let i = from; i < to; i++) {
             if (this.scores[i] === null) continue;

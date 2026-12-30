@@ -8,6 +8,7 @@
  */
 import { clamp, lerp, makeNoise, makeRng, smoothstep } from './noise.js';
 import { Curve, Path, makeBlob, profile } from './path.js';
+import { GreenMatrix } from './matrices/greenMatrix.js';
 
 export const CELL = 1;
 export const SEA_LEVEL = 0;
@@ -48,8 +49,19 @@ export class HoleField {
 
         const end = path.at(length);
         this.tee = { x: 0, z: 0 };
-        this.green = makeBlob({ ...end, heading: end.heading + (hole.green.turn ?? 0) * Math.PI / 180 }, hole.green.w, hole.green.d, rng, 0.07);
-        const pin = this.green.world(...hole.pin);
+        
+        // Green : utilise la matrice si disponible, sinon format legacy
+        const legacyGreen = hole.green || {};
+        const greenHeading = end.heading + (legacyGreen.turn ?? 0) * Math.PI / 180;
+        if (hole.greenMatrix) {
+            this.greenMatrix = new GreenMatrix(hole.greenMatrix, end, greenHeading, rng);
+            this.green = this.greenMatrix; // compatibilité
+        } else {
+            // Format legacy : conversion automatique
+            this.greenMatrix = new GreenMatrix(hole.green, end, greenHeading, rng);
+            this.green = this.greenMatrix;
+        }
+        const pin = this.green.world(...(hole.pin || [0, 0]));
         this.pin = { x: pin.x, z: pin.z };
 
         this.#layWater(hole, rng);
@@ -57,9 +69,13 @@ export class HoleField {
         this.knolls = (hole.knolls ?? []).map(([s, off, w, d, h]) => ({ ...path.at(s, off), w, d, h }));
 
         // --- Fairways : la ligne de jeu, et des routes secondaires ---
-        this.fairwayStart = hole.from ?? (hole.par === 3 ? length - hole.green.d / 2 - 22 : 105);
-        this.fairwayEnd = length - hole.green.d * 0.3;
-        this.firstTarget = Math.min(this.fairwayStart, length - hole.green.d / 2 - 8); // là où commence la première île
+        // Estimation de la profondeur du green pour le calcul des fairways
+        const greenDepth = this.greenMatrix?.matrix?.shape?.params?.d 
+            || this.greenMatrix?.matrix?.shape?.contour?.reduce((max, p) => Math.max(max, p.radius), 0) * 2
+            || legacyGreen.d || 27;
+        this.fairwayStart = hole.from ?? (hole.par === 3 ? length - greenDepth / 2 - 22 : 105);
+        this.fairwayEnd = length - greenDepth * 0.3;
+        this.firstTarget = Math.min(this.fairwayStart, length - greenDepth / 2 - 8); // là où commence la première île
         this.routes = (hole.routes ?? []).map(({ line, half }) => ({ curve: this.#curve(line), half }));
 
         // --- Grilles ---
@@ -237,7 +253,9 @@ export class HoleField {
             const across = (dx * cos + dz * sin) / k.w, deep = (dx * sin - dz * cos) / k.d;
             h += k.h * Math.exp(-2.8 * (across * across + deep * deep));
         }
-        if (hole.green.bowl) h += hole.green.bowl * smoothstep(3, 17, s.green) * (1 - smoothstep(20, 46, s.green));
+        // Cuvette autour du green (depuis la matrice si disponible)
+        const bowlHeight = this.greenMatrix?.matrix?.elevation?.bowl?.height || hole.green?.bowl;
+        if (bowlHeight) h += bowlHeight * smoothstep(3, 17, s.green) * (1 - smoothstep(20, 46, s.green));
 
         // Au loin, les collines d'horizon ; elles s'effacent vers la mer
         const horizon = smoothstep(120, 620, near.off) * (this.coast ? smoothstep(60, 420, s.sea) : 1);
@@ -279,6 +297,11 @@ export class HoleField {
     }
 
     #greenHeight(x, z) {
+        // Utilise la matrice green pour le relief détaillé
+        if (this.greenMatrix) {
+            return this.greenMatrix.heightAt(x, z, this.greenY);
+        }
+        // Fallback legacy (ne devrait plus être nécessaire)
         const { green } = this.hole;
         const [lx, lz] = LOW_SIDE[green.dir];
         const p = this.green.local(x, z);

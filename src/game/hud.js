@@ -45,6 +45,7 @@ const arcPath = (from, to) => {
 export class Hud {
     constructor() {
         this.messageTimer = 0;
+        this.displayMode = 'simple'; // simple | guided
         document.querySelectorAll('[data-close]').forEach((b) => { b.onclick = () => b.closest('dialog').close(); });
         this.#drawArc();
         this.#bindMenus();
@@ -91,8 +92,20 @@ export class Hud {
         $('hud-total').textContent = played ? `Total ${formatDiff(diff)}` : 'Début de partie';
     }
 
+    /** Définit le mode d'affichage : 'simple' (arrondi) ou 'guided' (précis) */
+    setDisplayMode(mode) {
+        this.displayMode = mode;
+    }
+
     setSituation({ distance, climb, surface }) {
-        this.distance = `${metres(distance)} m`;
+        if (this.displayMode === 'guided') {
+            // Mode guidé : distance exacte
+            this.distance = `${metres(distance)} m`;
+        } else {
+            // Mode simple : distance arrondie à la dizaine
+            const roundedDistance = Math.round(distance / 10) * 10;
+            this.distance = `${roundedDistance} m`;
+        }
         $('hud-distance').textContent = this.distance;
         const rounded = Math.round(climb);
         $('hud-drop').textContent = rounded === 0 ? 'à plat' : rounded > 0 ? `monte de ${rounded} m` : `descend de ${-rounded} m`;
@@ -108,6 +121,14 @@ export class Hud {
         const a = ((angle % 360) + 360) % 360;
         const side = a < 45 || a >= 315 ? 'dans le dos' : a < 135 ? 'vers la droite' : a < 225 ? 'de face' : 'vers la gauche';
         $('hud-wind-text').textContent = `${wind.speed} km/h ${side}`;
+    }
+
+    /** Affiche un résumé de la météo actuelle */
+    setWeather(weather) {
+        if (!weather) return;
+        // On pourrait ajouter un élément dedicated dans le HUD pour la météo
+        // Pour l'instant, on log en console
+        console.log('Météo:', weather.summary);
     }
 
     /** Au putting, les deux pentes remplacent le dénivelé et le vent, sans effet sur la balle. */
@@ -160,11 +181,21 @@ export class Hud {
         const putt = shot.type === 'putt';
         $('gauge-fill').style.setProperty('--power', `${power / MAX_POWER * 100}%`);
         $('gauge-title').textContent = putt ? 'Longueur du putt à plat' : power > 1 ? 'Puissance, vous forcez' : 'Puissance';
-        const scale = [0.25, 0.5, 0.75, 1].map((v) => `<span style="left:${v / MAX_POWER * 100}%">${putt ? `${metres(v * shot.scale)} m` : `${v * 100} %`}</span>`).join('');
-        if (scale !== this.scale) $('gauge-scale').innerHTML = this.scale = scale;
+        
+        if (this.displayMode === 'guided') {
+            // Mode guidé : échelle complète avec marqueur de puissance idéale
+            const scale = [0.25, 0.5, 0.75, 1].map((v) => `<span style="left:${v / MAX_POWER * 100}%">${putt ? `${metres(v * shot.scale)} m` : `${v * 100} %`}</span>`).join('');
+            if (scale !== this.scale) $('gauge-scale').innerHTML = this.scale = scale;
+            $('gauge-mark').hidden = mark === null || mark > MAX_POWER;
+            if (mark !== null) $('gauge-mark').style.left = `${mark / MAX_POWER * 100}%`;
+        } else {
+            // Mode simple : seulement 50% et 100%, pas de marqueur
+            const scale = [0.5, 1].map((v) => `<span style="left:${v / MAX_POWER * 100}%">${putt ? `${metres(v * shot.scale)} m` : `${v * 100} %`}</span>`).join('');
+            if (scale !== this.scale) $('gauge-scale').innerHTML = this.scale = scale;
+            $('gauge-mark').hidden = true;
+        }
+        
         $('gauge-label').textContent = putt ? `${metres(power * shot.scale)} m` : `${Math.round(power * 100)} %`;
-        $('gauge-mark').hidden = mark === null || mark > MAX_POWER;
-        if (mark !== null) $('gauge-mark').style.left = `${mark / MAX_POWER * 100}%`;
         const at = onArc(needle);
         const loss = spinLoss(needleToError(needle));
         $('gauge-needle').setAttribute('transform', `translate(${at.x.toFixed(1)} ${at.y.toFixed(1)}) rotate(${at.tilt.toFixed(2)})`);

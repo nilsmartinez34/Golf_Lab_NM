@@ -40,18 +40,23 @@ function turfRestitution(vn) {
     return vn < 20 ? 0.51 - 0.0375 * vn + 0.000903 * vn * vn : 0.12;
 }
 
-/** Stimp du green d'un trou : 10 par défaut. */
-export const greenStimp = (field) => field.hole?.green?.stimp ?? 10;
+/** Stimp du green d'un trou : 10 par défaut. Supporte l'ancien et le nouveau format. */
+export const greenStimp = (field) => 
+    field.greenMatrix?.stimp 
+    ?? field.hole?.green?.stimp 
+    ?? 10;
 
 /**
  * @param field  HoleField du trou
  * @param trees  [{x, z, y, trunkR, trunkH, crownY, crownR, crownH}] ou []
  */
 export class BallSim {
-    constructor(field, trees = [], rng = Math.random) {
+    constructor(field, trees = [], rng = Math.random, stimpModifier = 0, stimpBase = null) {
         this.field = field;
         this.trees = trees;
         this.rng = rng;
+        this.stimpModifier = stimpModifier; // modificateur météo du stimp
+        this.stimpBase = stimpBase; // stimp de base override (null = utilise celui du terrain)
         this.pos = { x: 0, y: 0, z: 0 };
         this.vel = { x: 0, y: 0, z: 0 };
         this.state = 'rest'; // rest | flight | roll | holed | water | out
@@ -84,8 +89,11 @@ export class BallSim {
         this.spin = { x: s * back + c * side, z: -c * back + s * side };
     }
 
-    /** Stimp du green du trou courant : 10 par défaut, 13+ sur Sawgrass et Augusta. */
-    #greenStimp() { return greenStimp(this.field); }
+    /** Stimp du green du trou courant : base (terrain ou override) + modificateur météo. */
+    #greenStimp() { 
+        const base = this.stimpBase ?? greenStimp(this.field);
+        return Math.max(6, Math.min(16, base + this.stimpModifier));
+    }
 
     /** Résistance au roulement du green selon son stimp (mu ≈ 1.3 / stimp). */
     #greenRoll() { return SURFACES.green.roll * 10 / this.#greenStimp(); }

@@ -247,8 +247,7 @@
     <dialog id="memo-modal" class="sheet sheet-mid">
         <h2>Mémo</h2>
         <h3>Putting, stimp 10</h3>
-        <table class="memo">
-            <tr><th scope="row">Visée</th><td>7,5 cm par degré de pente</td></tr>
+        <table class="memo">            <tr><th scope="row">Visée</th><td>7,5 cm par degré de pente</td></tr>
             <tr><th scope="row">Force en montée</th><td>+12 cm par degré</td></tr>
             <tr><th scope="row">Force en descente</th><td>−10 cm par degré</td></tr>
         </table>
@@ -268,6 +267,91 @@
             <tr><th scope="row">De côté</th><td>1,8 m de dérive</td><td>3,7 m de dérive</td></tr>
         </table>
         <button type="button" class="btn btn-main" data-close>Fermer</button>
+    </dialog>
+
+    <dialog id="weather-config-modal" class="sheet sheet-mid">
+        <h2>Configuration de partie</h2>
+        <p class="weather-intro">Choisissez votre mode de jeu et les conditions.</p>
+        
+        <h3>Mode de jeu</h3>
+        <div class="game-modes" id="game-modes">
+            <button type="button" class="game-mode-btn active" data-mode="normal">
+                <span class="mode-icon">⛳</span>
+                <span>Normal</span>
+                <small>Météo aléatoire, stimp par défaut</small>
+            </button>
+            <button type="button" class="game-mode-btn" data-mode="front">
+                <span class="mode-icon">📍</span>
+                <span>Aller</span>
+                <small>Trous 1 à 9 seulement</small>
+            </button>
+            <button type="button" class="game-mode-btn" data-mode="back">
+                <span class="mode-icon">🏁</span>
+                <span>Retour</span>
+                <small>Trous 10 à 18 seulement</small>
+            </button>
+        </div>
+        
+        <div id="custom-settings" style="display: none;">
+            <h3>Type de météo</h3>
+            <div class="weather-types" id="weather-types">
+                <button type="button" class="weather-type-btn" data-type="sunny">
+                    <span class="weather-icon">☀</span>
+                    <span>Beau temps</span>
+                </button>
+                <button type="button" class="weather-type-btn" data-type="cloudy">
+                    <span class="weather-icon">☁</span>
+                    <span>Nuageux</span>
+                </button>
+                <button type="button" class="weather-type-btn" data-type="windy">
+                    <span class="weather-icon">💨</span>
+                    <span>Venté</span>
+                </button>
+                <button type="button" class="weather-type-btn" data-type="rainy">
+                    <span class="weather-icon">🌧</span>
+                    <span>Pluie</span>
+                </button>
+                <button type="button" class="weather-type-btn" data-type="sunrise">
+                    <span class="weather-icon">🌅</span>
+                    <span>Soleil levant</span>
+                </button>
+                <button type="button" class="weather-type-btn" data-type="sunset">
+                    <span class="weather-icon">🌇</span>
+                    <span>Soleil couchant</span>
+                </button>
+            </div>
+            
+            <label class="setting">
+                <span>Évolution météo</span>
+                <output id="val-weather-evolution">Activée</output>
+                <input type="checkbox" id="slider-weather-evolution" checked>
+            </label>
+            
+            <label class="setting">
+                <span>Vitesse des greens (stimp)</span>
+                <output id="val-green-stimp">10</output>
+                <input type="range" id="slider-green-stimp" min="6" max="16" step="1" value="10">
+            </label>
+        </div>
+        
+        <h3>Affichage</h3>
+        <div class="display-modes" id="display-modes">
+            <button type="button" class="display-mode-btn active" data-display="simple">
+                <span class="display-icon">📊</span>
+                <span>Simple</span>
+                <small>Distances arrondies, jauge 50%/100%</small>
+            </button>
+            <button type="button" class="display-mode-btn" data-display="guided">
+                <span class="display-icon">🎯</span>
+                <span>Guidé</span>
+                <small>Distance exacte + puissance idéale</small>
+            </button>
+        </div>
+        
+        <div class="weather-actions">
+            <button type="button" class="btn btn-main" id="btn-weather-start">Commencer la partie</button>
+            <button type="button" class="btn" data-close>Annuler</button>
+        </div>
     </dialog>
 
     <template id="tpl-swing">
