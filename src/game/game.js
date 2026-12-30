@@ -172,24 +172,31 @@ export class Game {
         if (this.intent === 'play') this.hud.loading(`Trou ${hole.n}, ${hole.name}`);
         await nextPaint();
         
-        // Avance la météo d'un trou et récupère le vent
-        this.weather.nextHole();
-        const wind = this.weather.getWind();
-        
-        this.field = this.world.loadHole(hole, wind);
-        this.wind = wind;
-        const stimpModifier = this.weather.current.stimpModifier;
-        const stimpBase = this.weather.config.stimpBase ?? this.stimpBase ?? null;
-        this.sim = new BallSim(this.field, this.world.trees, Math.random, stimpModifier, stimpBase);
-        this.sim.place(0, 0);
-        this.rig.setField(this.field);
-        this.minimap.setField(this.field, this.world.trees);
-        this.loaded = hole;
-        this.world.vegetation.setFocus(0, 0);
-        this.hud.loading(null);
-        
-        // Met à jour l'affichage météo
-        if (this.hud.setWeather) this.hud.setWeather(this.weather);
+        try {
+            // Avance la météo d'un trou et récupère le vent
+            this.weather.nextHole();
+            const wind = this.weather.getWind();
+            
+            console.log('[GolfLab] Chargement du trou:', hole.n, hole.name);
+            this.field = this.world.loadHole(hole, wind);
+            console.log('[GolfLab] HoleField créé avec succès');
+            this.wind = wind;
+            const stimpModifier = this.weather.current.stimpModifier;
+            const stimpBase = this.weather.config.stimpBase ?? this.stimpBase ?? null;
+            this.sim = new BallSim(this.field, this.world.trees, Math.random, stimpModifier, stimpBase);
+            this.sim.place(0, 0);
+            this.rig.setField(this.field);
+            this.minimap.setField(this.field, this.world.trees);
+            this.loaded = hole;
+            this.world.vegetation.setFocus(0, 0);
+            this.hud.loading(null);
+            
+            // Met à jour l'affichage météo
+            if (this.hud.setWeather) this.hud.setWeather(this.weather);
+        } catch (error) {
+            console.error('[GolfLab] Erreur dans #loadHole:', error);
+            throw error;
+        }
     }
 
     #teeOff() {

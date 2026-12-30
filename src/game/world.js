@@ -82,8 +82,11 @@ export class World {
     loadHole(hole, wind) {
         this.#clearHole();
         this.wind = wind;
+        console.log('[GolfLab] World.loadHole: création du HoleField...');
         const field = new HoleField(hole);
+        console.log('[GolfLab] World.loadHole: HoleField créé, plantage des arbres...');
         const trees = plantTrees(field);
+        console.log('[GolfLab] World.loadHole: arbres plantés, création de la scène...');
         this.field = field;
         this.trees = trees;
 
@@ -93,8 +96,11 @@ export class World {
         // Le brouillard est mélangé après conversion d'affichage : on fournit la valeur finale
         this.scene.fog.color.copy(haze);
 
+        console.log('[GolfLab] World.loadHole: création du terrain...');
         this.terrain = new Terrain(field, this.shade);
+        console.log('[GolfLab] World.loadHole: création de l\'eau...');
         this.water = new Water(field, this.sky, wind);
+        console.log('[GolfLab] World.loadHole: création de la végétation...');
         this.vegetation = new Vegetation(field, trees, this.renderer, this.sky, wind, this.shade);
         this.flag = new Flag(field, wind);
         this.markers = makeMarkers(field);
@@ -106,8 +112,10 @@ export class World {
         this.sun.color.copy(this.sky.sunColor);
         this.sun.intensity = this.sky.sunPower;
         this.sun.position.copy(this.sky.sunDir);
+        console.log('[GolfLab] World.loadHole: bake des ombres...');
         this.shade.bake(field, this.sky.sunDir, this.vegetation.casters, this.terrain.group);
         this.vegetation.sortTrees(this.camera.position, true);
+        console.log('[GolfLab] World.loadHole: terminé avec succès');
         return field;
     }
 
