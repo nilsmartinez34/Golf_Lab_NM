@@ -560,11 +560,19 @@ export class Game {
         requestAnimationFrame(this.frame);
         const dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000));
         this.last = now;
+        if (!this._frameLogged) {
+            console.log('[GolfLab] Premier frame appelé, dt =', dt);
+            this._frameLogged = true;
+        }
         this.update(dt);
     }
 
     update(dt) {
         const { world, sim, rig } = this;
+        if (!this._updateLogged) {
+            console.log('[GolfLab] Premier update() appelé, phase =', this.phase);
+            this._updateLogged = true;
+        }
         if (this.phase === 'ready' && !this.input.active) {
             const turn = (this.keys.has('ArrowRight') ? 1 : 0) - (this.keys.has('ArrowLeft') ? 1 : 0);
             if (turn) this.#turn(turn * dt * 0.35);
