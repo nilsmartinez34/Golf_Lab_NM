@@ -58,7 +58,9 @@ export class HoleField {
             this.green = this.greenMatrix; // compatibilité
         } else {
             // Format legacy : conversion automatique
-            this.greenMatrix = new GreenMatrix(hole.green, end, greenHeading, rng);
+            // Si hole.green est undefined, on passe un objet vide avec des valeurs par défaut
+            const greenDef = hole.green || { w: 30, d: 27, tiers: 1, slope: 2.5, dir: 'front' };
+            this.greenMatrix = new GreenMatrix(greenDef, end, greenHeading, rng);
             this.green = this.greenMatrix;
         }
         const pin = this.green.world(...(hole.pin || [0, 0]));
