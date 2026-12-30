@@ -56,7 +56,8 @@ function plantBushes(field) {
             if (s < field.fairwayStart && Math.abs(lateral) < 14 + s * 0.05) continue; // ligne de départ dégagée
             const thick = patch(x / 21, z / 21);
             // Derrière et sur les côtés du green, les azalées forment un décor continu
-            const behind = !dry && green < 34 && s > field.length - field.hole.green.d * 0.5;
+            const greenDepth = field.greenMatrix?.matrix?.shape?.params?.d || 27;
+            const behind = !dry && green < 34 && s > field.length - greenDepth * 0.5;
             const chance = dry ? (thick - 0.3) * 1.5 * (fairway < 75 ? 1 : 0.35) : behind ? 0.3 + thick * 0.7 : fairway < 19 ? (thick - 0.22) * 1.2 : 0;
             if (pick > chance) continue;
             bushes.push(makePlant(field, x, z, dry ? 'gorse' : 'azalea', 0.7 + size * 0.65, turn, tint));

@@ -136,6 +136,15 @@ Enlever la distance du drapeau des jauges de puissance, ou avoir un mode guidé.
 | `src/main.js` | Dialog de configuration complet |
 | `index.html` | Dialog de configuration avec modes |
 | `styles/app.css` | Styles pour tous les nouveaux composants |
+| `src/game/vegetation.js` | Correction référence `hole.green.d` → `greenMatrix` |
+
+---
+
+## Corrections de bugs
+
+### Référence `hole.green.d` obsolète (vegetation.js)
+**Problème** : `vegetation.js` utilisait `field.hole.green.d` qui n'existe plus avec le nouveau format `greenMatrix`.
+**Correction** : Remplacé par `field.greenMatrix?.matrix?.shape?.params?.d || 27`.
 
 ---
 
