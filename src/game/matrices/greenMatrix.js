@@ -274,8 +274,17 @@ export class GreenMatrix {
         
         // Plateaux
         if (elev.tiers) {
-            const w = this.matrix.shape.params?.w || 30;
-            const d = this.matrix.shape.params?.d || 27;
+            const shape = this.matrix.shape;
+            let w = 30, d = 27;
+            if (shape.params) {
+                w = shape.params.w || 30;
+                d = shape.params.d || 27;
+            } else if (shape.contour) {
+                // Pour les contours custom, estime w et d depuis les rayons
+                const radii = shape.contour.map(p => p.radius);
+                w = Math.max(...radii) * 2;
+                d = Math.max(...radii) * 2;
+            }
             for (const tier of elev.tiers) {
                 h += tier.height * zoneMask(lx, lz, tier.zone, w, d);
             }

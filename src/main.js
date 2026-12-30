@@ -12,9 +12,23 @@ const show = (screen) => { document.body.dataset.screen = screen; };
 
 let game = null;
 
+/** Détecte si WebGL 2 est supporté par le navigateur */
+function checkWebGL() {
+    try {
+        const canvas = document.createElement('canvas');
+        const gl = canvas.getContext('webgl2');
+        return gl !== null;
+    } catch {
+        return false;
+    }
+}
+
 /** Le moteur 3D n'est chargé qu'une fois, et jamais pour qui ouvre seulement le practice. */
 async function getGame() {
     if (!game) {
+        if (!checkWebGL()) {
+            throw new Error('WebGL 2 non supporté');
+        }
         const { Game } = await import('./game/game.js');
         game ??= new Game($('game-canvas'));
         window.golf = game;
@@ -25,8 +39,11 @@ async function getGame() {
 function reportFailure(error) {
     console.error(error);
     $('loader').hidden = false;
-    $('loader-text').textContent = 'La 3D ne démarre pas sur ce navigateur. Activez l\'accélération matérielle (WebGL 2) ou essayez un autre navigateur. Le practice reste disponible.';
-    setTimeout(() => { $('loader').hidden = true; }, 7000);
+    const isWebGLError = error?.message?.includes('WebGL') || !checkWebGL();
+    $('loader-text').textContent = isWebGLError
+        ? 'La 3D nécessite WebGL 2. Activez l\'accélération matérielle dans les réglages de votre navigateur, ou essayez un autre navigateur (Chrome, Firefox, Edge). Le practice reste disponible.'
+        : `Erreur : ${error?.message || 'inconnue'}. Vérifiez la console pour plus de détails.`;
+    setTimeout(() => { $('loader').hidden = true; }, 10000);
     show('home');
 }
 

@@ -301,18 +301,8 @@ export class HoleField {
         if (this.greenMatrix) {
             return this.greenMatrix.heightAt(x, z, this.greenY);
         }
-        // Fallback legacy (ne devrait plus être nécessaire)
-        const { green } = this.hole;
-        const [lx, lz] = LOW_SIDE[green.dir];
-        const p = this.green.local(x, z);
-        const down = p.x * lx + p.z * lz; // mètres vers le côté bas
-        let h = this.greenY - down * (green.slope / 100) * 0.75;
-        // Plateaux : marches douces dans la profondeur
-        const depth = -p.z / green.d;
-        const bend = this.noise(x / 14, 8.1) * 0.12;
-        if (green.tiers >= 2) h += 0.32 * (smoothstep(-0.1, 0.12, depth + bend) - 0.5);
-        if (green.tiers >= 3) h += 0.26 * (smoothstep(0.2, 0.38, depth - bend) - 0.5);
-        return h + this.noise(x / 11, z / 11) * 0.11;
+        // Fallback de sécurité : green plat
+        return this.greenY;
     }
 
     // --- Lectures ---
