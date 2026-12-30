@@ -124,29 +124,36 @@ export class Game {
 
     /** Décor vivant derrière l'accueil. */
     async attract() {
+        console.log('[GolfLab] attract() appelé');
         this.intent = 'attract';
         await this.#ensureHole();
+        console.log('[GolfLab] attract() : #ensureHole terminé, intent =', this.intent);
         if (this.intent !== 'attract') return; // parti jouer entre-temps
         this.phase = 'attract';
         this.rig.orbit();
         this.#setAimAids(false);
+        console.log('[GolfLab] attract() : appel de start()');
         this.start();
     }
 
     async play() {
+        console.log('[GolfLab] play() appelé');
         this.intent = 'play';
         await this.#ensureHole();
+        console.log('[GolfLab] play() : #ensureHole terminé, intent =', this.intent);
         if (this.intent !== 'play') return;
         this.#teeOff();
         this.start();
     }
 
     start() {
+        console.log('[GolfLab] start() appelé, running =', this.running);
         if (this.running) return;
         this.running = true;
         this.last = performance.now();
         this.world.resize();
         requestAnimationFrame(this.frame);
+        console.log('[GolfLab] start() : boucle de rendu lancée');
     }
 
     stop() {

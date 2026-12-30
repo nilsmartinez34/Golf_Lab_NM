@@ -84,11 +84,17 @@ async function goHome() {
         const g = await getGame();
         if (document.body.dataset.screen !== 'home') return;
         showHome(g);
-
+        
+        console.log('[GolfLab] goHome() : appel de g.attract()');
         await g.attract();
-        if (document.body.dataset.screen === 'home') document.body.classList.add('is-3d-ready');
+        console.log('[GolfLab] goHome() : g.attract() terminé');
+        if (document.body.dataset.screen === 'home') {
+            document.body.classList.add('is-3d-ready');
+            console.log('[GolfLab] goHome() : is-3d-ready ajouté au body');
+        }
         else if (document.body.dataset.screen === 'practice') g.stop();
     } catch (error) {
+        console.error('[GolfLab] Erreur dans goHome():', error);
         reportFailure(error);
     }
 }
