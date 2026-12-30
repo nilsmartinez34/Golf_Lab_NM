@@ -101,10 +101,10 @@ export const WIND_DIRECTIONS = {
 export class Weather {
     constructor(config = {}) {
         this.config = {
+            ...config,
             type: config.type || WEATHER_TYPES.SUNNY,
             evolution: config.evolution !== false, // évolue pendant la partie
-            seed: config.seed || Date.now(),
-            ...config
+            seed: config.seed || Date.now()
         };
         this.rng = makeRng(this.config.seed);
         this.current = this.#createInitial();

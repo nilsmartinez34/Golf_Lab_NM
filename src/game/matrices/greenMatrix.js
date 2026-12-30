@@ -12,7 +12,9 @@ import { clamp, smoothstep } from '../noise.js';
 export const GREEN_SHAPES = {
     /** Ellipse classique : w = largeur, d = profondeur */
     ellipse: (w, d) => {
-        const rx = w / 2, rz = d / 2;
+        const safeW = Math.max(w || 30, 1);
+        const safeD = Math.max(d || 27, 1);
+        const rx = safeW / 2, rz = safeD / 2;
         return (angle) => {
             const c = Math.cos(angle) / rx, s = Math.sin(angle) / rz;
             return 1 / Math.sqrt(c * c + s * s);
@@ -47,6 +49,10 @@ export const GREEN_SHAPES = {
     /** Contour personnalisé : interpolation entre points {angle, radius} */
     custom: (contour) => {
         // contour = [{ angle, radius }, ...] triés par angle croissant
+        if (!contour || contour.length === 0) {
+            // Fallback ellipse si contour vide
+            return GREEN_SHAPES.ellipse(30, 27);
+        }
         const sorted = [...contour].sort((a, b) => a.angle - b.angle);
         return (angle) => {
             // Normaliser l'angle entre 0 et 2π
@@ -64,7 +70,9 @@ export const GREEN_SHAPES = {
             let aa = a;
             if (aa < p1.angle) aa += 2 * Math.PI;
             
-            const t = (aa - p1.angle) / (a2 - p1.angle);
+            const denom = a2 - p1.angle;
+            if (denom === 0) return p1.radius;
+            const t = (aa - p1.angle) / denom;
             // Interpolation linéaire
             return p1.radius + (p2.radius - p1.radius) * t;
         };
@@ -91,8 +99,10 @@ function applySlope(x, z, slope) {
 
 /** Masque de zone pour les plateaux */
 function zoneMask(x, z, zone, greenW, greenD) {
-    const nx = x / (greenW / 2);
-    const nz = z / (greenD / 2);
+    const safeW = Math.max(greenW, 1);
+    const safeD = Math.max(greenD, 1);
+    const nx = x / (safeW / 2);
+    const nz = z / (safeD / 2);
     switch (zone) {
         case 'front': return smoothstep(0.2, 0.8, nz);      // côté joueur
         case 'back': return smoothstep(-0.2, -0.8, nz);     // côté opposé
@@ -107,25 +117,28 @@ function zoneMask(x, z, zone, greenW, greenD) {
 function applyFeature(x, z, feature) {
     switch (feature.type) {
         case 'bump': {
+            const radius = Math.max(feature.radius || 1, 0.1);
             const dx = x - feature.at.x, dz = z - feature.at.z;
-            const d2 = (dx * dx + dz * dz) / (feature.radius * feature.radius);
+            const d2 = (dx * dx + dz * dz) / (radius * radius);
             return feature.height * Math.exp(-d2 * 2);
         }
         case 'hollow': {
+            const radius = Math.max(feature.radius || 1, 0.1);
             const dx = x - feature.at.x, dz = z - feature.at.z;
-            const d2 = (dx * dx + dz * dz) / (feature.radius * feature.radius);
+            const d2 = (dx * dx + dz * dz) / (radius * radius);
             return -feature.depth * Math.exp(-d2 * 2);
         }
         case 'ridge': {
             // Distance au segment from-to
             const { from, to } = feature;
+            const width = Math.max(feature.width || 1, 0.1);
             const dx = to.x - from.x, dz = to.z - from.z;
             const len2 = dx * dx + dz * dz;
             let t = len2 > 0 ? ((x - from.x) * dx + (z - from.z) * dz) / len2 : 0;
             t = clamp(t, 0, 1);
             const px = from.x + t * dx, pz = from.z + t * dz;
             const dist = Math.hypot(x - px, z - pz);
-            return feature.height * Math.exp(-Math.pow(dist / feature.width, 2) * 2);
+            return feature.height * Math.exp(-Math.pow(dist / width, 2) * 2);
         }
         default:
             return 0;
