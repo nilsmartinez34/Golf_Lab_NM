@@ -34,6 +34,8 @@ export class World {
         this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
         this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
         this.renderer.toneMappingExposure = EXPOSURE;
+        // Fond par défaut couleur "enamel-deep" du body (#092a1f) pour éviter le noir pur
+        this.renderer.setClearColor(new THREE.Color(0x092a1f), 1);
         this.renderer.shadowMap.enabled = true;
         this.renderer.shadowMap.type = THREE.PCFShadowMap;
         this.renderer.shadowMap.autoUpdate = false;
@@ -153,7 +155,12 @@ export class World {
     }
 
     render(dt) {
-        if (!this.field) return;
+        if (!this.field) {
+            // Render the scene even without a loaded hole (sky, lights, dome)
+            // so the screen isn't completely black.
+            this.renderer.render(this.scene, this.camera);
+            return;
+        }
         this.time += dt;
         this.#adapt(dt);
         this.water.update(this.time);

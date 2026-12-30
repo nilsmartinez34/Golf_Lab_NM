@@ -162,8 +162,18 @@ export class Game {
     /** Une seule préparation à la fois, même si l'on clique pendant celle de l'accueil. */
     async #ensureHole() {
         while (this.loaded !== this.round.hole) {
-            this.loading ??= this.#loadHole().finally(() => { this.loading = null; });
-            await this.loading;
+            if (this.loading) {
+                await this.loading;
+            } else {
+                this.loading = this.#loadHole()
+                    .then(() => { this.loading = null; })
+                    .catch((error) => {
+                        this.loading = null;
+                        console.error('[GolfLab] Erreur dans #ensureHole:', error);
+                        throw error; // Propage l'erreur pour arrêter la boucle
+                    });
+                await this.loading;
+            }
         }
     }
 

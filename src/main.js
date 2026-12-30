@@ -45,6 +45,8 @@ function reportFailure(error) {
         : `Erreur : ${error?.message || 'inconnue'}. Vérifiez la console pour plus de détails.`;
     setTimeout(() => { $('loader').hidden = true; }, 10000);
     show('home');
+    // Rendre le canvas visible même en cas d'erreur pour éviter l'écran noir
+    document.body.classList.add('is-3d-ready');
 }
 
 /** Choix du parcours, bouton de reprise et record, d'après la partie en cours. */
