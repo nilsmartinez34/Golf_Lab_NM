@@ -70,10 +70,12 @@ Tirages au sort à graine fixe : un trou donné est toujours identique. Le vent,
 
 | Fichier | Rôle |
 | --- | --- |
-| `world.js` | assemble la scène et fait le rendu |
+| `world.js` | assemble la scène, adapte la qualité et fait le rendu |
 | `terrain.js`, `water.js`, `sky.js` | sol, eau, ciel et lumière |
-| `vegetation.js` | arbres, buissons, herbes. `plantTrees` sert aussi à la physique |
-| `props.js` | drapeau, balle, traçante, jalons, phare, lecture de pente |
+| `vegetation.js` | arbres, buissons, herbes instanciés. `plantTrees` sert aussi à la physique |
+| `props.js` | drapeau, balle, traçante, repères statiques fusionnés, lecture de pente |
+| `particles.js` | pool de particules sans allocation pendant la mise à jour |
+| `quality.js` | presets balanced/lite pour les ressources GPU |
 | `shade.js`, `textures.js` | ombres des arbres, textures calculées |
 
 **Jeu**
@@ -123,7 +125,9 @@ Une carte :
 | `tests/index.html?seul=game,cards` | quelques fichiers seulement |
 | `tests/index.html?seul=courses&parcours=archipel` | un seul parcours |
 | `tests/parcours.html?parcours=archipel&trous=1-9` | plan des trous, joués par un robot |
-| `tests/world.html` | vol libre en 3D, depuis la console : `go(3, 'archipel')`, `look(…)`, `bench()` |
+| `tests/world.html` | vol libre en 3D, depuis la console : `go(3, 'archipel')`, `look(…)`, `bench()`, `stats()` |
+
+Le preset de qualité est `balanced` par défaut sur les appareils récents et `lite` sur mobile ou configuration limitée. Forcer `?quality=balanced` ou `?quality=lite` dans l’URL permet de comparer les deux. `stats()` donne les FPS, draw calls, triangles, géométries, textures, programmes et ratio de pixels ; le ratio est plafonné à 2 et réduit automatiquement si la machine ne suit pas. Dans le jeu, les mêmes valeurs sont disponibles via `golf.world.stats`.
 
 Les tests des parcours sont les plus longs : ils construisent chaque trou. Un onglet par parcours les fait avancer en même temps.
 

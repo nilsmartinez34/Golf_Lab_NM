@@ -22,6 +22,7 @@ window.look = (x, z, up, tx, tz, tup = 0) => {
     w.camera.lookAt(tx, f.heightAt(tx, tz) + tup, tz);
     w.ball.update({ pos: { x: tx, y: f.heightAt(tx, tz), z: tz }, vel: { x: 0, y: 0, z: 0 }, state: 'rest' }, f, w.camera, 0);
 };
+window.stats = () => w.stats;
 window.bench = (n = 10) => {
     const gl = w.renderer.getContext();
     const t = performance.now();

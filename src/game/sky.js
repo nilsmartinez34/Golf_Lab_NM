@@ -4,6 +4,7 @@
  */
 import * as THREE from 'three';
 import { makeRng } from './noise.js';
+import { QUALITY } from './quality.js';
 
 /** Ambiances : hauteur du soleil (degrés), couverture nuageuse, teintes. */
 const MOODS = [
@@ -59,9 +60,10 @@ void main(){
 }`;
 
 export class Sky {
-    constructor(renderer) {
+    constructor(renderer, quality = QUALITY.balanced) {
         this.renderer = renderer;
-        this.target = new THREE.WebGLRenderTarget(4096, 2048, { type: THREE.HalfFloatType, depthBuffer: false });
+        this.quality = quality;
+        this.target = new THREE.WebGLRenderTarget(quality.skyWidth, quality.skyHeight, { type: THREE.HalfFloatType, depthBuffer: false });
         this.target.texture.mapping = THREE.EquirectangularReflectionMapping;
         this.pmrem = new THREE.PMREMGenerator(renderer);
         this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
@@ -112,5 +114,13 @@ export class Sky {
         if (this.environment) this.environment.dispose();
         this.environment = this.pmrem.fromEquirectangular(this.target.texture);
         return this.environment.texture;
+    }
+
+    dispose() {
+        this.environment?.dispose();
+        this.target.dispose();
+        this.pmrem.dispose();
+        this.quad.geometry.dispose();
+        this.quad.material.dispose();
     }
 }

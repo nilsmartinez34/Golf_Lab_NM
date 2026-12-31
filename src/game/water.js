@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { SEA_LEVEL } from './holeField.js';
 import { waterNormals } from './textures.js';
+import { QUALITY } from './quality.js';
 
 const VERTEX = /* glsl */`
 attribute float depth;
@@ -60,8 +61,9 @@ void main(){
 }`;
 
 export class Water {
-    constructor(field, sky, wind) {
+    constructor(field, sky, wind, quality = QUALITY.balanced) {
         this.group = new THREE.Group();
+        this.quality = quality;
         const material = () => new THREE.ShaderMaterial({
             vertexShader: VERTEX,
             fragmentShader: FRAGMENT,
@@ -91,7 +93,7 @@ export class Water {
         for (const lake of field.lakes) {
             const { x0, x1, z0, z1 } = lake.box;
             const w = x1 - x0 + 8, d = z1 - z0 + 8;
-            const geometry = new THREE.PlaneGeometry(w, d, Math.ceil(w / 1.5), Math.ceil(d / 1.5));
+            const geometry = new THREE.PlaneGeometry(w, d, Math.ceil(w / this.quality.waterStep), Math.ceil(d / this.quality.waterStep));
             geometry.rotateX(-Math.PI / 2);
             geometry.translate((x0 + x1) / 2, lake.level, (z0 + z1) / 2);
             const p = geometry.attributes.position;
@@ -112,7 +114,7 @@ export class Water {
     #addSea(field) {
         const axis = (a, b) => {
             const out = [];
-            for (let v = a; v <= b; v += 3) out.push(v);
+            for (let v = a; v <= b; v += this.quality.waterStep + 1) out.push(v);
             for (let step = 4; out[0] > a - 2400; step *= 1.22) out.unshift(out[0] - step);
             for (let step = 4; out[out.length - 1] < b + 2400; step *= 1.22) out.push(out[out.length - 1] + step);
             return out;
@@ -143,7 +145,9 @@ export class Water {
         this.group.add(mesh);
     }
 
-    update(time) { this.materials.forEach((m) => { m.uniforms.uTime.value = time; }); }
+    update(time) {
+        for (const material of this.materials) material.uniforms.uTime.value = time;
+    }
 
     dispose() {
         this.group.children.forEach((m) => m.geometry.dispose());

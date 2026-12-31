@@ -9,6 +9,8 @@ import { Vegetation, plantTrees } from './vegetation.js';
 import { ShadeMap } from './shade.js';
 import { Sky } from './sky.js';
 import { Ball, Flag, LandingRing, SlopeGrid, Trail, makeMarkers } from './props.js';
+import { ParticlePool } from './particles.js';
+import { detectQuality } from './quality.js';
 
 const EXPOSURE = 1;
 
@@ -31,7 +33,8 @@ function toneMapped(color) {
 export class World {
     constructor(canvas) {
         this.canvas = canvas;
-        this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+        this.quality = detectQuality();
+        this.renderer = new THREE.WebGLRenderer({ canvas, antialias: this.quality.antialias, powerPreference: 'high-performance' });
         this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
         this.renderer.toneMappingExposure = EXPOSURE;
         // Fond par défaut couleur "enamel-deep" du body (#092a1f) pour éviter le noir pur
@@ -42,10 +45,10 @@ export class World {
 
         this.scene = new THREE.Scene();
         this.camera = new THREE.PerspectiveCamera(50, 1, 0.08, 3000);
-        this.sky = new Sky(this.renderer);
-        this.shade = new ShadeMap(this.renderer);
+        this.sky = new Sky(this.renderer, this.quality);
+        this.shade = new ShadeMap(this.renderer, this.quality);
         this.dome = new THREE.Mesh(
-            new THREE.SphereGeometry(2000, 48, 24),
+            new THREE.SphereGeometry(2000, this.quality.domeWidth, this.quality.domeHeight),
             new THREE.ShaderMaterial({
                 side: THREE.BackSide, depthWrite: false,
                 uniforms: { uSky: { value: this.sky.target.texture } },
@@ -76,19 +79,23 @@ export class World {
             this.ball.mesh, this.ball.shadow, this.trail.mesh, this.preview.mesh, this.ring.mesh);
 
         this.time = 0;
-        this.ratio = Math.min(window.devicePixelRatio || 1, 1.5);
+        this.ratio = Math.min(window.devicePixelRatio || 1, 2);
         this.slowFrames = 0;
+        this.statTime = 0;
+        this.statFrames = 0;
+        this.stats = {
+            fps: 0, drawCalls: 0, triangles: 0, geometries: 0, textures: 0, programs: 0,
+            pixelRatio: this.ratio, quality: this.quality.name
+        };
         this.resize();
     }
 
     loadHole(hole, wind) {
         this.#clearHole();
         this.wind = wind;
-        console.log('[GolfLab] World.loadHole: création du HoleField...');
         const field = new HoleField(hole);
-        console.log('[GolfLab] World.loadHole: HoleField créé, plantage des arbres...');
         const trees = plantTrees(field);
-        console.log('[GolfLab] World.loadHole: arbres plantés, création de la scène...');
+        this.particles = new ParticlePool(field, this.quality);
         this.field = field;
         this.trees = trees;
 
@@ -98,40 +105,38 @@ export class World {
         // Le brouillard est mélangé après conversion d'affichage : on fournit la valeur finale
         this.scene.fog.color.copy(haze);
 
-        console.log('[GolfLab] World.loadHole: création du terrain...');
         this.terrain = new Terrain(field, this.shade);
-        console.log('[GolfLab] World.loadHole: création de l\'eau...');
-        this.water = new Water(field, this.sky, wind);
-        console.log('[GolfLab] World.loadHole: création de la végétation...');
-        this.vegetation = new Vegetation(field, trees, this.renderer, this.sky, wind, this.shade);
+        this.water = new Water(field, this.sky, wind, this.quality);
+        this.vegetation = new Vegetation(field, trees, this.renderer, this.sky, wind, this.shade, this.quality);
         this.flag = new Flag(field, wind);
         this.markers = makeMarkers(field);
         this.slopes = new SlopeGrid(field);
         this.holeGroup = new THREE.Group();
         this.holeGroup.add(this.terrain.group, this.water.group, this.vegetation.group,
-            this.flag.group, this.markers, this.slopes.mesh);
+            this.flag.group, this.markers, this.slopes.mesh, this.particles.mesh);
+        this.particles.resize((this.canvas.clientHeight || window.innerHeight) * this.ratio);
         this.scene.add(this.holeGroup);
         this.sun.color.copy(this.sky.sunColor);
         this.sun.intensity = this.sky.sunPower;
         this.sun.position.copy(this.sky.sunDir);
-        console.log('[GolfLab] World.loadHole: bake des ombres...');
         this.shade.bake(field, this.sky.sunDir, this.vegetation.casters, this.terrain.group);
         this.vegetation.sortTrees(this.camera.position, true);
-        console.log('[GolfLab] World.loadHole: terminé avec succès');
         return field;
     }
 
     #clearHole() {
-        if (!this.holeGroup) return;
-        this.scene.remove(this.holeGroup);
-        for (const part of [this.terrain, this.water, this.vegetation, this.flag, this.slopes]) part.dispose();
-        this.markers.children.forEach((m) => {
+        if (this.holeGroup) this.scene.remove(this.holeGroup);
+        for (const part of [this.terrain, this.water, this.vegetation, this.flag, this.slopes, this.particles]) part?.dispose();
+        this.markers?.children.forEach((m) => {
+            m.dispose?.();
             m.geometry.dispose();
             m.material.dispose();
         });
         this.trail.clear();
         this.preview.clear();
         this.ring.mesh.visible = false;
+        this.holeGroup = null;
+        this.field = null;
     }
 
     resize() {
@@ -141,12 +146,14 @@ export class World {
         this.camera.aspect = width / height;
         this.camera.updateProjectionMatrix();
         if (this.slopes) this.slopes.material.uniforms.uPixels.value = height * this.ratio;
+        this.particles?.resize(height * this.ratio);
+        this.stats.pixelRatio = this.ratio;
     }
 
     /** Baisse la définition si la machine ne suit pas. */
     #adapt(dt) {
         if (dt > 0.25 || document.hidden) return;
-        this.slowFrames = Math.max(0, this.slowFrames + (dt > 0.03 ? 1 : -1));
+        this.slowFrames = Math.max(0, this.slowFrames + (dt > 0.024 ? 1 : -1));
         if (this.slowFrames > 45 && this.ratio > 0.6) {
             this.ratio = Math.max(0.6, this.ratio * 0.85);
             this.slowFrames = 0;
@@ -168,6 +175,24 @@ export class World {
         this.vegetation.sortTrees(this.camera.position);
         this.slopes.update(this.time);
         this.flag.update(this.time, this.camera);
+        this.particles.update(dt);
         this.renderer.render(this.scene, this.camera);
+        this.#sampleStats(dt);
+    }
+
+    #sampleStats(dt) {
+        this.statTime += dt;
+        this.statFrames++;
+        if (this.statTime < 1) return;
+        const info = this.renderer.info;
+        this.stats.fps = Math.round(this.statFrames / this.statTime);
+        this.stats.drawCalls = info.render.calls;
+        this.stats.triangles = info.render.triangles;
+        this.stats.geometries = info.memory.geometries;
+        this.stats.textures = info.memory.textures;
+        this.stats.programs = info.programs?.length || 0;
+        this.stats.pixelRatio = this.ratio;
+        this.statTime = 0;
+        this.statFrames = 0;
     }
 }

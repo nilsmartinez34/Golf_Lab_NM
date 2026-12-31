@@ -62,7 +62,7 @@ documentation/          architecture, modes de jeu, création de parcours, physi
 Dans `src/game/` :
 
 - **Règles et physique, sans affichage** : `course.js`, `courseIslands.js`, `courseSawgrass.js` et `courseAugusta.js` (les trous), `courses.js` (liste des parcours), `path.js` (tracé, courbes et contours), `holeField.js` (relief et natures de sol), `ballSim.js` (rebond, roulement, trou, eau, arbres), `shot.js` (du geste au coup), `round.js` (partie en cours), `cards.js` (cartes terminées).
-- **Décor** : `world.js`, `terrain.js`, `water.js`, `vegetation.js`, `sky.js`, `props.js`, `shade.js`, `textures.js`, `noise.js`.
+- **Décor** : `world.js`, `terrain.js`, `water.js`, `vegetation.js`, `sky.js`, `props.js`, `shade.js`, `textures.js`, `particles.js`, `quality.js`, `noise.js`.
 - **Jeu** : `game.js` (déroulement), `swingInput.js`, `strikeBall.js` (balle de frappe), `cameraRig.js`, `hud.js`, `minimap.js`, `audio.js`.
 
 ## Documentation

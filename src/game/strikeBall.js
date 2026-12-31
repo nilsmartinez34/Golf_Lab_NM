@@ -88,7 +88,7 @@ export class StrikeBall {
         const size = this.ball.clientWidth;
         if (!size) return;
         const { canvas } = this;
-        const pixels = Math.round(size * Math.min(3, window.devicePixelRatio || 1));
+        const pixels = Math.round(size * Math.min(2, window.devicePixelRatio || 1));
         if (canvas.width !== pixels) canvas.width = canvas.height = pixels;
         const ctx = canvas.getContext('2d');
         const R = pixels / 2 - 1;
