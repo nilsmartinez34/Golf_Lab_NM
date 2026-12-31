@@ -194,7 +194,7 @@ export function suggest(field, ball, surface) {
  * Lecture d'un putt : distance, stimp et pentes moyennes de la ligne balle-trou, en %.
  * climb > 0 : ça monte ; tilt > 0 : ça penche vers la droite.
  */
-export function readPutt(field, from) {
+export function readPutt(field, from, stimp = greenStimp(field)) {
     const dx = field.pin.x - from.x, dz = field.pin.z - from.z;
     const distance = Math.hypot(dx, dz);
     const ux = dx / (distance || 1), uz = dz / (distance || 1);
@@ -206,7 +206,7 @@ export function readPutt(field, from) {
         climb += g.x * ux + g.z * uz;
         tilt += g.x * uz - g.z * ux;
     }
-    return { distance, climb: climb / SAMPLES * 100, tilt: tilt / SAMPLES * 100, stimp: greenStimp(field) };
+    return { distance, climb: climb / SAMPLES * 100, tilt: tilt / SAMPLES * 100, stimp };
 }
 
 /** Puissance amenant la balle à hauteur du drapeau, sans vent ; null si hors de portée. */

@@ -86,11 +86,24 @@ export class Flag {
 /** Marques de départ, jalons à 150 m du green et phare des trous de bord de mer. */
 export function makeMarkers(field) {
     const group = new THREE.Group();
-    const add = (geometry, color, x, z, lift) => {
-        const mesh = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ color }));
-        mesh.position.set(x, field.heightAt(x, z) + lift, z);
-        mesh.castShadow = true;
-        group.add(mesh);
+    const position = [], normal = [], color = [], index = [];
+    const matrix = new THREE.Matrix4(), tint = new THREE.Color();
+    const add = (geometry, hex, x, z, lift) => {
+        geometry.applyMatrix4(matrix.makeTranslation(x, field.heightAt(x, z) + lift, z));
+        const p = geometry.attributes.position, n = geometry.attributes.normal;
+        const base = position.length / 3;
+        tint.set(hex);
+        for (let i = 0; i < p.count; i++) {
+            position.push(p.getX(i), p.getY(i), p.getZ(i));
+            normal.push(n.getX(i), n.getY(i), n.getZ(i));
+            color.push(tint.r, tint.g, tint.b);
+        }
+        if (geometry.index) {
+            for (let i = 0; i < geometry.index.count; i++) index.push(geometry.index.getX(i) + base);
+        } else {
+            for (let i = 0; i < p.count; i++) index.push(base + i);
+        }
+        geometry.dispose();
     };
     for (const side of [-1, 1]) add(new THREE.SphereGeometry(0.11, 14, 10), '#f2c230', side * 2.4, -1.6, 0.07);
     if (field.hole.par > 3) {
@@ -104,16 +117,24 @@ export function makeMarkers(field) {
     }
     if (field.hole.landmark) {
         const { x, z } = field.path.at(...field.hole.landmark);
-        const tower = [ // [rayon bas, rayon haut, hauteur, couleur]
+        const tower = [
             [2.6, 2.3, 4.5, '#f1ede2'], [2.3, 2.05, 3.5, FLAG_COLOR], [2.05, 1.8, 4, '#f1ede2'], [1.8, 1.6, 3.2, FLAG_COLOR],
             [2.3, 2.3, 0.35, '#3b4046'], [1.15, 1.15, 1.9, '#ffe9ad'], [1.6, 0.1, 1.5, FLAG_COLOR]
         ];
         let base = -1;
-        for (const [low, top, height, color] of tower) {
-            add(new THREE.CylinderGeometry(top, low, height, 20), color, x, z, base + height / 2);
+        for (const [low, top, height, hex] of tower) {
+            add(new THREE.CylinderGeometry(top, low, height, 20), hex, x, z, base + height / 2);
             base += height;
         }
     }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+    geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(color, 3));
+    geometry.setIndex(index);
+    const mesh = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ vertexColors: true }));
+    mesh.castShadow = true;
+    group.add(mesh);
     return group;
 }
 
@@ -221,12 +242,21 @@ export class Trail {
     push(x, y, z) {
         if (this.count >= this.max) return;
         const i = this.count++;
-        this.position.set([x, y, z, x, y, z], i * 6);
-        const p = Math.max(0, i - 1) * 6;
-        const t = [x - this.position[p], y - this.position[p + 1], z - this.position[p + 2]];
-        this.tangent.set([...t, ...t], i * 6);
-        if (i === 1) this.tangent.set([...t, ...t], 0);
-        this.geometry.setDrawRange(0, Math.max(0, i) * 6);
+        const p = i * 6;
+        this.position[p] = this.position[p + 3] = x;
+        this.position[p + 1] = this.position[p + 4] = y;
+        this.position[p + 2] = this.position[p + 5] = z;
+        const previous = Math.max(0, i - 1) * 6;
+        const tx = x - this.position[previous], ty = y - this.position[previous + 1], tz = z - this.position[previous + 2];
+        this.tangent[p] = this.tangent[p + 3] = tx;
+        this.tangent[p + 1] = this.tangent[p + 4] = ty;
+        this.tangent[p + 2] = this.tangent[p + 5] = tz;
+        if (i === 1) {
+            this.tangent[0] = this.tangent[3] = tx;
+            this.tangent[1] = this.tangent[4] = ty;
+            this.tangent[2] = this.tangent[5] = tz;
+        }
+        this.geometry.setDrawRange(0, i * 6);
         this.material.uniforms.uCount.value = Math.max(1, i);
         this.geometry.attributes.position.needsUpdate = true;
         this.geometry.attributes.tangent3.needsUpdate = true;
@@ -262,7 +292,9 @@ export class LandingRing {
 export class SlopeGrid {
     constructor(field) {
         const position = [], slope = [], phase = [];
-        const { x: cx, z: cz, reach } = field.green;
+        const green = field.green.center ?? field.green;
+        const { x: cx, z: cz } = green;
+        const { reach } = field.green;
         for (let z = cz - reach; z <= cz + reach; z += 1.1) {
             for (let x = cx - reach; x <= cx + reach; x += 1.1) {
                 if (field.greenDistance(x, z) > -0.4) continue;

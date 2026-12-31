@@ -126,9 +126,7 @@ export class Hud {
     /** Affiche un résumé de la météo actuelle */
     setWeather(weather) {
         if (!weather) return;
-        // On pourrait ajouter un élément dedicated dans le HUD pour la météo
-        // Pour l'instant, on log en console
-        console.log('Météo:', weather.summary);
+        this.weather = weather;
     }
 
     /** Au putting, les deux pentes remplacent le dénivelé et le vent, sans effet sur la balle. */

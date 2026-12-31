@@ -85,12 +85,9 @@ async function goHome() {
         if (document.body.dataset.screen !== 'home') return;
         showHome(g);
         
-        console.log('[GolfLab] goHome() : appel de g.attract()');
         await g.attract();
-        console.log('[GolfLab] goHome() : g.attract() terminé');
         if (document.body.dataset.screen === 'home') {
             document.body.classList.add('is-3d-ready');
-            console.log('[GolfLab] goHome() : is-3d-ready ajouté au body');
         }
         else if (document.body.dataset.screen === 'practice') g.stop();
     } catch (error) {
@@ -272,10 +269,7 @@ async function startGameWithConfig(config) {
         g.setRandomWeather();
     }
     
-    // Appliquer le stimp si spécifié
-    if (config.stimpBase !== null && config.stimpBase !== undefined) {
-        g.setStimpBase(config.stimpBase);
-    }
+    g.setStimpBase(config.stimpBase ?? null);
     
     goPlay();
 }

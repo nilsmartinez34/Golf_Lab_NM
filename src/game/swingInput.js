@@ -92,9 +92,9 @@ export class SwingInput {
             this.hooks.onAim((e.clientX - this.last) * 0.0011);
             this.last = e.clientX;
         } else if (this.phase === 'pull') {
-            const height = window.innerHeight;
+            const height = Math.max(1, window.innerHeight || 1);
             // Balle près du bas de l'écran : la course disponible est plus courte
-            const course = Math.min(height * PULL, (height - this.start.y) * 0.9 + 40);
+            const course = Math.max(1, Math.min(height * PULL, (height - this.start.y) * 0.9 + 40));
             this.power = clamp((e.clientY - this.start.y) / course, 0, 1) * MAX_POWER;
             const side = (e.clientX - this.start.x) / (height * 0.22);
             this.shape = clamp(Math.sign(side) * Math.max(0, Math.abs(side) - 0.18), -1, 1) * -1;

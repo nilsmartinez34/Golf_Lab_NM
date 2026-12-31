@@ -26,17 +26,22 @@ export class Sound {
     /** Les navigateurs n'autorisent le son qu'après un geste. */
     #ready() {
         if (!this.enabled) return null;
-        if (!this.ctx) {
-            const Context = window.AudioContext || window.webkitAudioContext;
-            if (!Context) return null;
-            this.ctx = new Context();
-            const length = this.ctx.sampleRate;
-            this.noise = this.ctx.createBuffer(1, length, length);
-            const data = this.noise.getChannelData(0);
-            for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
+        try {
+            if (this.ctx?.state === 'closed') this.ctx = null;
+            if (!this.ctx) {
+                const Context = window.AudioContext || window.webkitAudioContext;
+                if (!Context) return null;
+                this.ctx = new Context();
+                const length = this.ctx.sampleRate;
+                this.noise = this.ctx.createBuffer(1, length, length);
+                const data = this.noise.getChannelData(0);
+                for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
+            }
+            if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+            return this.ctx;
+        } catch {
+            return null;
         }
-        if (this.ctx.state === 'suspended') this.ctx.resume();
-        return this.ctx;
     }
 
     #burst({ type = 'bandpass', frequency, q = 1, gain, decay, attack = 0.001, delay = 0 }) {

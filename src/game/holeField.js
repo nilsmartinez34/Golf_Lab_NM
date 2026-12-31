@@ -19,6 +19,9 @@ const OUT_OF_BOUNDS = 14; // bande hors limites au bord de la grille
 const FAR = 999;
 const BEACH = 13; // largeur de sable
 const SHORE = 6; // trous en îles : mètres de rough entre le fairway et l'eau
+const PIN_SLOPE_LIMIT = 0.08;
+const PIN_FLAT_RADIUS = 1.5;
+const PIN_BLEND_RADIUS = 3;
 
 const LOW_SIDE = { front: [0, 1], back: [0, -1], left: [-1, 0], right: [1, 0] };
 
@@ -93,6 +96,7 @@ export class HoleField {
         this.#fillGrids();
 
         this.pin.y = this.heightAt(this.pin.x, this.pin.z);
+        this.#levelPin();
         this.tee.y = this.heightAt(0, 0);
     }
 
@@ -296,6 +300,22 @@ export class HoleField {
                 : lerp(SEA_LEVEL - 1.2 - Math.min(7, Math.max(0, -s.sea) * 0.16), h, smoothstep(-3.8, 0.2, s.sea));
         }
         return h;
+    }
+
+    #levelPin() {
+        const gradient = this.gradientAt(this.pin.x, this.pin.z);
+        if (Math.hypot(gradient.x, gradient.z) < PIN_SLOPE_LIMIT) return;
+        const y = this.pin.y;
+        for (let j = 0; j < this.nz; j++) {
+            const z = this.z0 + j;
+            for (let i = 0; i < this.nx; i++) {
+                const index = j * this.nx + i;
+                const distance = Math.hypot(this.x0 + i - this.pin.x, z - this.pin.z);
+                if (distance >= PIN_BLEND_RADIUS || this.sdWater[index] < 0 || this.sdBunker[index] < 0 || this.sdGreen[index] > 2) continue;
+                this.height[index] = lerp(y, this.height[index], smoothstep(PIN_FLAT_RADIUS, PIN_BLEND_RADIUS, distance));
+            }
+        }
+        this.pin.y = this.heightAt(this.pin.x, this.pin.z);
     }
 
     #greenHeight(x, z) {

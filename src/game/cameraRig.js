@@ -14,6 +14,10 @@ export class CameraRig {
         this.look = new THREE.Vector3();
         this.wantEye = new THREE.Vector3();
         this.wantLook = new THREE.Vector3();
+        this.flyEye = new THREE.Vector3();
+        this.flyLook = new THREE.Vector3();
+        this.addressEye = new THREE.Vector3();
+        this.addressLook = new THREE.Vector3();
         this.mode = 'address';
         this.heading = 0;
     }
@@ -126,7 +130,7 @@ export class CameraRig {
 
     #orbit(dt) {
         this.clock += dt;
-        const { green } = this.field;
+        const green = this.field.green.center ?? this.field.green;
         const angle = 0.5 + this.clock * 0.022;
         this.wantEye.set(green.x + Math.sin(angle) * 64, this.field.greenY + 13, green.z + Math.cos(angle) * 64);
         this.wantLook.set(green.x - Math.sin(angle) * 6, this.field.greenY + 5, green.z - Math.cos(angle) * 6);
@@ -144,10 +148,13 @@ export class CameraRig {
         wantLook.set(field.pin.x, field.pin.y + 1, field.pin.z);
         if (t > 0.86) {
             const k = smoothstep(0.86, 1, t);
-            const eye = wantEye.clone(), look = wantLook.clone();
+            this.flyEye.copy(wantEye);
+            this.flyLook.copy(wantLook);
             this.#address(sim.pos, aim, false);
-            wantEye.lerpVectors(eye, wantEye.clone(), k);
-            wantLook.lerpVectors(look, wantLook.clone(), k);
+            this.addressEye.copy(wantEye);
+            this.addressLook.copy(wantLook);
+            wantEye.lerpVectors(this.flyEye, this.addressEye, k);
+            wantLook.lerpVectors(this.flyLook, this.addressLook, k);
         }
         if (t >= 1) this.toAddress();
         return true;

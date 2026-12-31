@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { makeRng, makeNoise, clamp, smoothstep } from './noise.js';
 import { foliage, bark } from './textures.js';
+import { QUALITY } from './quality.js';
 
 /** Gabarits en mètres pour un arbre d'échelle 1. */
 const SPECIES = {
@@ -17,7 +18,6 @@ const SPECIES = {
 };
 const NAMES = Object.keys(SPECIES);
 const TALL = NAMES.filter((name) => !SPECIES[name].bush);
-const NEAR_TREES = 95; // mètres : au-delà, une image suffit
 
 /** Plante décrite pour l'affichage et pour la physique. */
 function makePlant(field, x, z, species, scale, turn, tint) {
@@ -186,7 +186,12 @@ function makeTuft(blades, spread, lean) {
 }
 
 /** Valeurs partagées par toutes les plantes : temps, vent et ombres au sol. */
-const wind = { uTime: { value: 0 }, uWind: { value: new THREE.Vector3(1, 0, 0) } };
+const wind = {
+    uTime: { value: 0 },
+    uWind: { value: new THREE.Vector3(1, 0, 0) },
+    uShade: { value: null },
+    uShadeRect: { value: new THREE.Vector4() }
+};
 
 /** Matériau végétal : oscille au vent, et s'éclaire pareil des deux côtés. */
 function plantMaterial({ map = null, sway, height, key, shaded = false }) {
@@ -238,10 +243,10 @@ function getModels() {
 }
 
 /** Photographie chaque essence une fois : ces images servent aux arbres d'horizon. */
-function getImpostor(renderer, sky) {
+function getImpostor(renderer, sky, quality) {
     const { trees } = getModels();
-    const target = new THREE.WebGLRenderTarget(256 * NAMES.length, 512, {
-        generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, samples: 4, colorSpace: THREE.NoColorSpace,
+    const target = new THREE.WebGLRenderTarget(quality.impostorWidth * NAMES.length, quality.impostorHeight, {
+        generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, samples: quality.impostorSamples, colorSpace: THREE.NoColorSpace,
         type: THREE.HalfFloatType
     });
     const scene = new THREE.Scene();
@@ -271,6 +276,7 @@ function getImpostor(renderer, sky) {
     renderer.setRenderTarget(saved.target);
     renderer.setClearColor(saved.color, saved.alpha);
     renderer.toneMapping = saved.tone;
+    scene.traverse((object) => { if (object.isInstancedMesh) object.dispose(); });
     return target;
 }
 
@@ -312,14 +318,17 @@ const dummy = new THREE.Object3D();
 const tint = new THREE.Color();
 
 export class Vegetation {
-    constructor(field, trees, renderer, sky, windState, shade) {
+    constructor(field, trees, renderer, sky, windState, shade, quality = QUALITY.balanced) {
         this.field = field;
         this.trees = trees;
+        this.quality = quality;
+        this.nearTrees = quality.nearTrees;
         this.group = new THREE.Group();
         this.owned = [];
         wind.uWind.value.set(Math.sin(windState.heading), -Math.cos(windState.heading), clamp(windState.speed / 16, 0.15, 1.6));
-        Object.assign(wind, shade.uniforms);
-        this.impostor = getImpostor(renderer, sky);
+        wind.uShade.value = shade.uniforms.uShade.value;
+        wind.uShadeRect.value = shade.uniforms.uShadeRect.value;
+        this.impostor = getImpostor(renderer, sky, quality);
 
         this.#addTrees(trees);
         this.#addHorizonTrees(field);
@@ -358,7 +367,8 @@ export class Vegetation {
         let n = 0;
         for (const name of NAMES) near[name].trunk.count = near[name].crown.count = 0;
         for (const t of this.trees) {
-            if (eye && Math.hypot(t.x - eye.x, t.z - eye.z) > NEAR_TREES) {
+            const dx = eye ? t.x - eye.x : 0, dz = eye ? t.z - eye.z : 0;
+            if (eye && dx * dx + dz * dz > this.nearTrees * this.nearTrees) {
                 offset.setXYZW(n, t.x, t.y, t.z, t.scale);
                 kind.setX(n++, NAMES.indexOf(t.species));
                 continue;
@@ -413,8 +423,9 @@ export class Vegetation {
         const noise = makeNoise(field.seed * 503);
         const list = [];
         const inside = (x, z) => x > field.x0 - 2 && x < field.x0 + field.nx + 2 && z > field.z0 - 2 && z < field.z0 + field.nz + 2;
-        for (let z = field.z0 - 420; z < field.z0 + field.nz + 160; z += 12) {
-            for (let x = field.x0 - 380; x < field.x0 + field.nx + 380; x += 12) {
+        const step = this.quality.horizonStep;
+        for (let z = field.z0 - 420; z < field.z0 + field.nz + 160; z += step) {
+            for (let x = field.x0 - 380; x < field.x0 + field.nx + 380; x += step) {
                 const px = x + (rng() - 0.5) * 11, pz = z + (rng() - 0.5) * 11, k = rng(), s = rng(), v = rng();
                 if (inside(px, pz)) continue;
                 const wood = noise.fbm(px / 95, pz / 95, 3) + (field.sawgrass ? -0.28 : field.links ? -0.12 : 0.22);
@@ -441,7 +452,7 @@ export class Vegetation {
         const noise = makeNoise(field.seed * 307);
         const { links, sawgrass } = field;
         const dry = links || sawgrass;
-        const max = dry ? 11000 : 2600;
+        const max = Math.round((dry ? 11000 : 2600) * this.quality.fescueScale);
         const near = dry ? 4.5 : 8;
         const mesh = new THREE.InstancedMesh(fescue, fescueMaterial, max);
         let n = 0;
@@ -469,7 +480,7 @@ export class Vegetation {
 
     #addGrass() {
         const { grass, grassMaterial } = getModels();
-        this.grass = new THREE.InstancedMesh(grass, grassMaterial, 9000);
+        this.grass = new THREE.InstancedMesh(grass, grassMaterial, this.quality.grass);
         this.grass.frustumCulled = false;
         this.grass.count = 0;
         this.group.add(this.grass);
@@ -482,7 +493,7 @@ export class Vegetation {
         const rng = makeRng((x0 * 73 + z0 * 179) | 0);
         const HEIGHT = { rough: 0.1, deep: 0.17 };
         let n = 0;
-        for (let i = 0; i < 15000 && n < 9000; i++) {
+        for (let i = 0; i < 15000 && n < this.quality.grass; i++) {
             const a = rng() * Math.PI * 2, r = 17 * Math.pow(rng(), 0.62);
             const x = x0 + Math.cos(a) * r, z = z0 + Math.sin(a) * r;
             const h = HEIGHT[field.surfaceAt(x, z)];
@@ -500,6 +511,15 @@ export class Vegetation {
         grass.count = n;
         grass.instanceMatrix.needsUpdate = true;
         if (grass.instanceColor) grass.instanceColor.needsUpdate = true;
+    }
+
+    restoreContext(renderer, sky) {
+        this.impostor.dispose();
+        this.impostor = getImpostor(renderer, sky, this.quality);
+        this.group.traverse((object) => {
+            const uniforms = object.material?.uniforms;
+            if (uniforms?.uMap) uniforms.uMap.value = this.impostor.texture;
+        });
     }
 
     update(time) { wind.uTime.value = time; }

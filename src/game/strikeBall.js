@@ -50,6 +50,7 @@ export class StrikeBall {
     /** La surface suit le doigt. */
     #turn(e) {
         const reach = this.ball.clientWidth / 2 * Math.sin(TURN);
+        if (!reach) return;
         const dx = e.clientX - this.grip.x, dy = e.clientY - this.grip.y;
         this.grip = { x: e.clientX, y: e.clientY };
         this.#edit(this.shape - dx / reach, this.attack - dy / reach);
@@ -88,7 +89,7 @@ export class StrikeBall {
         const size = this.ball.clientWidth;
         if (!size) return;
         const { canvas } = this;
-        const pixels = Math.round(size * Math.min(3, window.devicePixelRatio || 1));
+        const pixels = Math.round(size * Math.min(2, window.devicePixelRatio || 1));
         if (canvas.width !== pixels) canvas.width = canvas.height = pixels;
         const ctx = canvas.getContext('2d');
         const R = pixels / 2 - 1;

@@ -16,13 +16,14 @@
     <p id="total">En cours</p>
     <ul id="failures" class="ko"></ul>
     <details><summary>Tous les tests</summary><ol id="all"></ol></details>
+    <script type="importmap">{"imports":{"three":"../vendor/three.module.min.js"}}</script>
     <script type="module">
         import { results } from './runner.js';
         const start = performance.now();
         const line = (text) => Object.assign(document.createElement('li'), { textContent: text });
         // ?seul=game,cards : quelques fichiers seulement
         const only = new URLSearchParams(location.search).get('seul')?.split(',');
-        for (const file of ['physics', 'chipping', 'reference', 'game', 'cards', 'practice', 'courses'].filter((name) => !only || only.includes(name))) {
+        for (const file of ['physics', 'chipping', 'reference', 'game', 'cards', 'practice', 'courses', 'visual'].filter((name) => !only || only.includes(name))) {
             try {
                 await import(`./${file}.test.js`);
             } catch (error) {

@@ -125,4 +125,22 @@ describe('Cartes enregistrées', () => {
         expect(round.finished).toBe(true);
         expect(round.archived).toBe(false);
     });
+    test('une plage de trous invalide est ignorée', () => {
+        const storage = memory();
+        storage.setItem(PINES.storage, JSON.stringify({
+            index: 17,
+            scores: pars(PINES).map((score, i) => i ? null : score),
+            playRange: { start: 99, end: 100 }
+        }));
+        const round = new Round(PINES, storage);
+        expect(round.playRange.start).toBe(0);
+        expect(round.playRange.end).toBe(18);
+        expect(round.finished).toBe(false);
+        round.setPlayRange(9, 18);
+        expect(round.playRange.start).toBe(9);
+        expect(round.playRange.end).toBe(18);
+        round.setPlayRange(99, 100);
+        expect(round.playRange.start).toBe(9);
+        expect(round.playRange.end).toBe(18);
+    });
 });

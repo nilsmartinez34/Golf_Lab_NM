@@ -3,11 +3,13 @@
  * Pendant le jeu, le sol ne lit plus qu'un pixel au lieu de filtrer une carte d'ombres.
  */
 import * as THREE from 'three';
+import { QUALITY } from './quality.js';
 
 export class ShadeMap {
-    constructor(renderer) {
+    constructor(renderer, quality = QUALITY.balanced) {
         this.renderer = renderer;
-        this.target = new THREE.WebGLRenderTarget(2048, 4096, {
+        this.quality = quality;
+        this.target = new THREE.WebGLRenderTarget(quality.shadeWidth, quality.shadeHeight, {
             depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter
         });
         this.target.texture.anisotropy = 4;
@@ -27,9 +29,9 @@ export class ShadeMap {
 
         const sun = new THREE.DirectionalLight();
         sun.castShadow = true;
-        sun.shadow.mapSize.set(4096, 4096);
-        sun.shadow.bias = -0.0008;
-        sun.shadow.normalBias = 0.15;
+        sun.shadow.mapSize.set(this.quality.shadowMap, this.quality.shadowMap);
+        sun.shadow.bias = -0.0006;
+        sun.shadow.normalBias = 0.1;
         let low = Infinity, high = -Infinity;
         for (const y of field.height) {
             low = Math.min(low, y);
@@ -74,7 +76,16 @@ export class ShadeMap {
         renderer.setClearColor(saved.color, saved.alpha);
         homes[0]?.add(casters);
         homes[1]?.add(ground);
+        sun.shadow.map?.dispose();
+        sun.shadow.mapPass?.dispose();
         sun.dispose();
+    }
+
+    dispose() {
+        this.target.dispose();
+        this.tiny.dispose();
+        this.flat.dispose();
+        this.catcher.dispose();
     }
 
     /** Cadre la carte d'ombres au plus juste sur le trou. */

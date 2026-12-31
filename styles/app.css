@@ -24,7 +24,9 @@
 
 html,
 body {
+    width: 100%;
     height: 100%;
+    height: 100dvh;
     margin: 0;
     overflow: hidden;
     background: var(--enamel-deep);
@@ -39,6 +41,7 @@ body {
     inset: 0;
     width: 100%;
     height: 100%;
+    height: 100dvh;
     opacity: 0;
     transition: opacity .8s;
     touch-action: none;
@@ -180,8 +183,12 @@ body:not([data-screen="practice"]) #practice {
 .game {
     position: fixed;
     inset: 0;
+    height: 100dvh;
+    overflow: hidden;
     pointer-events: none;
+    touch-action: none;
     font-family: var(--sign);
+    font-variant-numeric: tabular-nums;
     color: var(--white);
 }
 
@@ -1214,7 +1221,6 @@ body:not([data-screen="practice"]) #practice {
     border-radius: 8px;
     background: var(--white);
     cursor: pointer;
-    transition: all 0.2s ease;
     font: inherit;
 }
 
@@ -1279,7 +1285,6 @@ body:not([data-screen="practice"]) #practice {
     border-radius: 8px;
     background: var(--white);
     cursor: pointer;
-    transition: all 0.2s ease;
     font: inherit;
 }
 
@@ -1334,7 +1339,6 @@ body:not([data-screen="practice"]) #practice {
     border-radius: 8px;
     background: var(--white);
     cursor: pointer;
-    transition: all 0.2s ease;
     font: inherit;
 }
 

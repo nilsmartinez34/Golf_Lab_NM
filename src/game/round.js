@@ -26,11 +26,15 @@ export class Round {
         this.reset();
         try {
             const saved = JSON.parse(storage.getItem(course.storage));
-            if (Array.isArray(saved?.scores) && saved.scores.length === course.holes.length && course.holes[saved.index]) {
+            if (Array.isArray(saved?.scores) && saved.scores.length === course.holes.length && Number.isInteger(saved.index) && course.holes[saved.index]) {
                 this.index = saved.index;
                 this.scores = saved.scores.map((s) => (Number.isInteger(s) && s > 0 ? s : null));
                 this.archived = saved.archived === true;
-                if (saved.playRange) this.playRange = saved.playRange;
+                const { start, end } = saved.playRange ?? {};
+                if (Number.isInteger(start) && Number.isInteger(end) && start >= 0 && end <= course.holes.length && start < end) {
+                    this.playRange = { start, end };
+                    if (this.index < start || this.index >= end) this.index = start;
+                }
             }
         } catch {
             // sauvegarde absente ou illisible : nouvelle partie
@@ -78,6 +82,7 @@ export class Round {
 
     /** Définit la plage de trous à jouer (0-18 pour normal, 0-9 pour aller, 9-18 pour retour) */
     setPlayRange(start, end) {
+        if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end > this.course.holes.length || start >= end) return;
         this.playRange = { start, end };
         if (this.index < start || this.index >= end) {
             this.index = start;
@@ -105,6 +110,7 @@ export class Round {
     nextIndex() {
         const { start, end } = this.playRange;
         const rangeLength = end - start;
+        if (rangeLength <= 0) return null;
         for (let k = 1; k <= rangeLength; k++) {
             const i = start + ((this.index - start + k) % rangeLength);
             if (this.scores[i] === null) return i;

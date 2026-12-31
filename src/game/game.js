@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { World } from './world.js';
 import { CameraRig } from './cameraRig.js';
-import { BallSim, STEP, greenStimp } from './ballSim.js';
+import { BallSim, STEP } from './ballSim.js';
 import { SwingInput } from './swingInput.js';
 import { Minimap } from './minimap.js';
 import { Round } from './round.js';
@@ -51,6 +51,8 @@ export class Game {
         this.stance = new StanceSlider(() => this.#strikeChanged(), canEdit);
         this.#bindButtons();
         window.addEventListener('resize', () => this.world.resize());
+        this.rigState = { sim: null, aim: 0, putting: false };
+        this.projected = new THREE.Vector3();
         this.frame = this.frame.bind(this);
     }
 
@@ -124,36 +126,29 @@ export class Game {
 
     /** Décor vivant derrière l'accueil. */
     async attract() {
-        console.log('[GolfLab] attract() appelé');
         this.intent = 'attract';
         await this.#ensureHole();
-        console.log('[GolfLab] attract() : #ensureHole terminé, intent =', this.intent);
         if (this.intent !== 'attract') return; // parti jouer entre-temps
         this.phase = 'attract';
         this.rig.orbit();
         this.#setAimAids(false);
-        console.log('[GolfLab] attract() : appel de start()');
         this.start();
     }
 
     async play() {
-        console.log('[GolfLab] play() appelé');
         this.intent = 'play';
         await this.#ensureHole();
-        console.log('[GolfLab] play() : #ensureHole terminé, intent =', this.intent);
         if (this.intent !== 'play') return;
         this.#teeOff();
         this.start();
     }
 
     start() {
-        console.log('[GolfLab] start() appelé, running =', this.running);
         if (this.running) return;
         this.running = true;
         this.last = performance.now();
         this.world.resize();
         requestAnimationFrame(this.frame);
-        console.log('[GolfLab] start() : boucle de rendu lancée');
     }
 
     stop() {
@@ -194,9 +189,7 @@ export class Game {
             this.weather.nextHole();
             const wind = this.weather.getWind();
             
-            console.log('[GolfLab] Chargement du trou:', hole.n, hole.name);
             this.field = this.world.loadHole(hole, wind);
-            console.log('[GolfLab] HoleField créé avec succès');
             this.wind = wind;
             const stimpModifier = this.weather.current.stimpModifier;
             const stimpBase = this.weather.config.stimpBase ?? this.stimpBase ?? null;
@@ -204,12 +197,12 @@ export class Game {
             this.sim.place(0, 0);
             this.rig.setField(this.field);
             this.minimap.setField(this.field, this.world.trees);
-            this.loaded = hole;
             this.world.vegetation.setFocus(0, 0);
             this.hud.loading(null);
             
             // Met à jour l'affichage météo
             if (this.hud.setWeather) this.hud.setWeather(this.weather);
+            this.loaded = hole;
         } catch (error) {
             console.error('[GolfLab] Erreur dans #loadHole:', error);
             throw error;
@@ -242,7 +235,7 @@ export class Game {
         const { pos } = this.sim;
         const surface = this.field.surfaceAt(pos.x, pos.z);
         Object.assign(this.shot, suggest(this.field, pos, surface), { surface });
-        this.shot.scale = puttScale(this.#pinDistance(), greenStimp(this.field));
+        this.shot.scale = puttScale(this.#pinDistance(), this.sim.stimp);
         this.shot.aim = defaultAim(this.field, pos, this.shot);
         this.strikeBall.set(0, 0);
         this.stance.set(0);
@@ -298,7 +291,7 @@ export class Game {
 
     #shotChanged() {
         this.hud.setShot(this.shot);
-        this.hud.setPutt(this.putting ? readPutt(this.field, this.sim.pos) : null);
+        this.hud.setPutt(this.putting ? readPutt(this.field, this.sim.pos, this.sim.stimp) : null);
         this.#strikeChanged();
     }
 
@@ -395,14 +388,15 @@ export class Game {
             sim.step();
             this.accumulator -= STEP;
             if (sim.state === 'flight' && (this.tick = (this.tick || 0) + 1) % 2 === 0) world.trail.push(sim.pos.x, sim.pos.y + 0.02, sim.pos.z);
+            for (const event of sim.events) {
+                world.particles?.emit(event, sim.pos, this.field);
+                this.sound.event(event);
+                if (event.type === 'pin') this.hud.say('Sur le mât');
+                if (event.type === 'lip') this.hud.say('Elle fait le tour du trou');
+                if (event.type === 'trunk') this.hud.say('Dans un arbre');
+            }
+            sim.events.length = 0;
         }
-        for (const event of sim.events) {
-            this.sound.event(event);
-            if (event.type === 'pin') this.hud.say('Sur le mât');
-            if (event.type === 'lip') this.hud.say('Elle fait le tour du trou');
-            if (event.type === 'trunk') this.hud.say('Dans un arbre');
-        }
-        sim.events.length = 0;
         if (!sim.moving) this.#ballStopped();
     }
 
@@ -479,7 +473,7 @@ export class Game {
 
     #ballOnScreen() {
         const { pos } = this.sim;
-        const p = new THREE.Vector3(pos.x, pos.y, pos.z).project(this.world.camera);
+        const p = this.projected.set(pos.x, pos.y, pos.z).project(this.world.camera);
         const { clientWidth: w, clientHeight: h } = this.world.canvas;
         return { x: (p.x + 1) / 2 * w, y: (1 - p.y) / 2 * h };
     }
@@ -560,19 +554,11 @@ export class Game {
         requestAnimationFrame(this.frame);
         const dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000));
         this.last = now;
-        if (!this._frameLogged) {
-            console.log('[GolfLab] Premier frame appelé, dt =', dt);
-            this._frameLogged = true;
-        }
         this.update(dt);
     }
 
     update(dt) {
         const { world, sim, rig } = this;
-        if (!this._updateLogged) {
-            console.log('[GolfLab] Premier update() appelé, phase =', this.phase);
-            this._updateLogged = true;
-        }
         if (this.phase === 'ready' && !this.input.active) {
             const turn = (this.keys.has('ArrowRight') ? 1 : 0) - (this.keys.has('ArrowLeft') ? 1 : 0);
             if (turn) this.#turn(turn * dt * 0.35);
@@ -589,7 +575,10 @@ export class Game {
             }
         }
         if (this.aids && this.dirty) this.#refreshPreview();
-        rig.update(dt, { sim, aim: this.shot.aim, putting: this.putting });
+        this.rigState.sim = sim;
+        this.rigState.aim = this.shot.aim;
+        this.rigState.putting = this.putting;
+        rig.update(dt, this.rigState);
         world.ball.update(sim, this.field, world.camera, dt * (this.speed || 1));
         world.flag.setPulled(this.phase !== 'attract' && this.putting && this.#pinDistance() < 2.5);
         world.render(dt);

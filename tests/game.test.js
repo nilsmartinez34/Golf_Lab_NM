@@ -38,6 +38,12 @@ describe('Balle', () => {
             expect(Math.abs(runShot(sim).total - distance)).toBeLessThan(0.05);
         }
     });
+    test('le stimp effectif combine la base personnalisée et la météo', () => {
+        const field = flatField('green');
+        const sim = new BallSim(field, [], Math.random, 2, 12);
+        expect(sim.stimp).toBe(14);
+        expect(readPutt(field, { x: 0, z: 0 }, sim.stimp).stimp).toBe(14);
+    });
     test('un green plus rapide allonge le putt à puissance égale', () => {
         const roll = (stimp) => {
             const field = flatField('green');
