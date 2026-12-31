@@ -180,8 +180,8 @@ greenMatrix: {
 |-------|-------------|------------|
 | `ellipse` | Forme ovale classique | `w`, `d` |
 | `kidney` | Green en haricot avec encoche | `w`, `d`, `indent`, `rotation` |
-| `pear` | Green en poire (étroit d'un côté) | `w`, `d`, `narrowEnd` |
-| `custom` | Contour défini point par point | `contour: [{angle, radius}]` |
+| `pear` | Green en poire, avec affinement `front`, `back`, `left`, `right` ou une taille `middle` | `w`, `d`, `narrowEnd` |
+| `custom` | Contour défini point par point, angles en degrés ou radians | `contour: [{angle, radius}]` |
 
 ### Features de Relief
 
@@ -242,6 +242,15 @@ src/game/
 - **Ascendant** : Les parcours existants continuent de fonctionner avec l'ancien format
 - **Descendant** : Le nouveau format est un sur-ensemble de l'ancien
 - **Migration** : Progressive, parcours par parcours
+
+## Références visuelles pour les greens inspirés
+
+- [Golf Digest — les trois styles de greens d’Augusta National](https://www.golfdigest.com/story/augusta-national-masters-greens-three-unique-styles)
+- [Masters — architecture et descriptions des trous d’Augusta National](https://www.masters.com/en_US/interactive/augusta-national-golf-course-architecture)
+- [The Players — descriptions trou par trou du Stadium Course](https://www.theplayers.com/course)
+- [PGA TOUR — conception et relief de TPC Sawgrass](https://www.pgatour.com/article/news/long-form/2020/03/08/pete-dye-genius-course-design-tpc-sawgrass-the-players-championship)
+
+Les contours d’Augusta et Sawgrass sont des inspirations jouables, pas des relevés topographiques des parcours réels.
 
 ## Références
 

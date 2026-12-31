@@ -8,6 +8,10 @@
  */
 import { clamp, smoothstep } from '../noise.js';
 
+const TAU = Math.PI * 2;
+const wrapAngle = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle));
+const normalizeAngle = (angle) => ((angle % TAU) + TAU) % TAU;
+
 /** Formes prédéfinies de greens : retournent une fonction radius(angle) */
 export const GREEN_SHAPES = {
     /** Ellipse classique : w = largeur, d = profondeur */
@@ -27,20 +31,24 @@ export const GREEN_SHAPES = {
         const rot = rotation * Math.PI / 180;
         return (angle) => {
             const a = angle - rot;
-            // Encoche gaussienne centrée à angle = π (gauche)
-            const notch = 1 - indent * Math.exp(-Math.pow((a - Math.PI) / 0.6, 2));
+            const notchAngle = wrapAngle(a - Math.PI);
+            const notch = 1 - indent * Math.exp(-Math.pow(notchAngle / 0.6, 2));
             return base(a) * notch;
         };
     },
 
-    /** Green en poire : affinage vers l'avant ou l'arrière */
+    /** Green en poire : affinage vers un côté ou une taille */
     pear: (w, d, narrowEnd = 'front') => {
         const base = GREEN_SHAPES.ellipse(w, d);
+        const targets = { right: 0, back: Math.PI / 2, left: Math.PI, front: 3 * Math.PI / 2 };
         return (angle) => {
-            // angle 0 = droite, π/2 = fond (vers le joueur = -z), π = gauche, 3π/2 = avant
-            // On veut affiner vers l'avant (3π/2) ou l'arrière (π/2)
-            const target = narrowEnd === 'front' ? 3 * Math.PI / 2 : Math.PI / 2;
-            const diff = Math.abs(angle - target);
+            if (narrowEnd === 'middle') {
+                const rightWaist = Math.exp(-Math.pow(wrapAngle(angle) / 0.55, 2));
+                const leftWaist = Math.exp(-Math.pow(wrapAngle(angle - Math.PI) / 0.55, 2));
+                return base(angle) * (1 - 0.28 * (rightWaist + leftWaist));
+            }
+            const target = targets[narrowEnd] ?? targets.front;
+            const diff = wrapAngle(angle - target);
             const taper = 1 - 0.35 * Math.exp(-Math.pow(diff / 0.8, 2));
             return base(angle) * taper;
         };
@@ -48,32 +56,30 @@ export const GREEN_SHAPES = {
 
     /** Contour personnalisé : interpolation entre points {angle, radius} */
     custom: (contour) => {
-        // contour = [{ angle, radius }, ...] triés par angle croissant
-        if (!contour || contour.length === 0) {
-            // Fallback ellipse si contour vide
-            return GREEN_SHAPES.ellipse(30, 27);
-        }
-        const sorted = [...contour].sort((a, b) => a.angle - b.angle);
+        if (!contour || contour.length === 0) return GREEN_SHAPES.ellipse(30, 27);
+        const sorted = contour.map((point) => ({
+            ...point,
+            angle: normalizeAngle(Math.abs(point.angle) > TAU ? point.angle * Math.PI / 180 : point.angle)
+        })).sort((a, b) => a.angle - b.angle);
         return (angle) => {
-            // Normaliser l'angle entre 0 et 2π
-            let a = angle % (2 * Math.PI);
-            if (a < 0) a += 2 * Math.PI;
-            
-            // Trouver les deux points encadrants
-            let i = 0;
-            while (i < sorted.length - 1 && sorted[i + 1].angle < a) i++;
-            
-            const p1 = sorted[i];
-            const p2 = sorted[(i + 1) % sorted.length];
-            let a2 = p2.angle;
-            if (a2 < p1.angle) a2 += 2 * Math.PI;
-            let aa = a;
-            if (aa < p1.angle) aa += 2 * Math.PI;
-            
-            const denom = a2 - p1.angle;
+            const a = normalizeAngle(angle);
+            let p1 = sorted[sorted.length - 1], p2 = sorted[0];
+            let a1 = p1.angle - TAU, a2 = p2.angle;
+            for (let i = 0; i < sorted.length; i++) {
+                const current = sorted[i], next = sorted[(i + 1) % sorted.length];
+                let nextAngle = next.angle;
+                if (nextAngle <= current.angle) nextAngle += TAU;
+                if (a >= current.angle && a <= nextAngle) {
+                    p1 = current;
+                    p2 = next;
+                    a1 = current.angle;
+                    a2 = nextAngle;
+                    break;
+                }
+            }
+            const denom = a2 - a1;
             if (denom === 0) return p1.radius;
-            const t = (aa - p1.angle) / denom;
-            // Interpolation linéaire
+            const t = (a - a1) / denom;
             return p1.radius + (p2.radius - p1.radius) * t;
         };
     }
@@ -145,6 +151,77 @@ function applyFeature(x, z, feature) {
     }
 }
 
+export function legacyGreenMatrix(green) {
+    const dirs = { front: 'front', back: 'back', left: 'left', right: 'right' };
+    return {
+        shape: {
+            type: 'ellipse',
+            params: { w: green.w, d: green.d }
+        },
+        elevation: {
+            slope: {
+                amount: green.slope || 2.5,
+                direction: dirs[green.dir] || 'front'
+            },
+            tiers: legacyTiers(green.tiers || 1),
+            bowl: green.bowl ? { height: green.bowl } : null
+        },
+        playability: {
+            stimp: green.stimp || 10
+        },
+        pin: { x: 0, z: 0 }
+    };
+}
+
+function legacyTiers(count) {
+    if (count <= 1) return [{ zone: 'middle', height: 0 }];
+    const tiers = [];
+    for (let i = 0; i < count; i++) {
+        const zone = i === 0 ? 'front' : i === count - 1 ? 'back' : 'middle';
+        tiers.push({ zone, height: i * 0.3 });
+    }
+    return tiers;
+}
+
+export function greenMatrixFromLegacy(green, style = {}) {
+    const base = legacyGreenMatrix(green);
+    const shape = style.shape ? {
+        ...style.shape,
+        params: style.shape.params ? { w: green.w, d: green.d, ...style.shape.params } : undefined
+    } : base.shape;
+    return {
+        ...base,
+        ...style,
+        shape,
+        elevation: {
+            ...base.elevation,
+            ...style.elevation,
+            slope: style.elevation?.slope ? { ...base.elevation.slope, ...style.elevation.slope } : base.elevation.slope,
+            features: style.elevation?.features ?? []
+        },
+        playability: { ...base.playability, ...style.playability }
+    };
+}
+
+export const greenKidney = (indent = 0.2, rotation = 0, params = {}) => ({
+    type: 'kidney', params: { ...params, indent, rotation }
+});
+
+export const greenPear = (narrowEnd = 'front', params = {}) => ({
+    type: 'pear', params: { ...params, narrowEnd }
+});
+
+export const greenCustom = (radii) => ({
+    type: 'custom',
+    contour: radii.map((radius, index) => ({ angle: index * 45, radius }))
+});
+
+export const greenBump = (x, z, height, radius) => ({ type: 'bump', at: { x, z }, height, radius });
+export const greenHollow = (x, z, depth, radius) => ({ type: 'hollow', at: { x, z }, depth, radius });
+export const greenRidge = (fromX, fromZ, toX, toZ, height, width) => ({
+    type: 'ridge', from: { x: fromX, z: fromZ }, to: { x: toX, z: toZ }, height, width
+});
+
 /**
  * Matrice complète d'un green.
  * Accepte soit l'ancien format ({ w, d, tiers, slope, dir }), soit le nouveau (greenMatrix).
@@ -160,7 +237,7 @@ export class GreenMatrix {
             this.matrix = greenDef;
         } else {
             // Ancien format : conversion
-            this.matrix = this.#convertLegacy(greenDef);
+            this.matrix = legacyGreenMatrix(greenDef);
         }
         
         // Construction de la fonction de rayon
@@ -168,39 +245,6 @@ export class GreenMatrix {
         
         // Calcul du reach (rayon max) pour les optimisations
         this.reach = this.#computeReach();
-    }
-    
-    #convertLegacy(green) {
-        const dirs = { front: 'front', back: 'back', left: 'left', right: 'right' };
-        return {
-            shape: {
-                type: 'ellipse',
-                params: { w: green.w, d: green.d }
-            },
-            elevation: {
-                slope: {
-                    amount: green.slope || 2.5,
-                    direction: dirs[green.dir] || 'front'
-                },
-                tiers: this.#legacyTiers(green.tiers || 1, green.d),
-                bowl: green.bowl ? { height: green.bowl } : null
-            },
-            playability: {
-                stimp: green.stimp || 10
-            },
-            pin: { x: 0, z: 0 } // sera surchargé
-        };
-    }
-    
-    #legacyTiers(count, depth) {
-        if (count <= 1) return [{ zone: 'middle', height: 0 }];
-        const tiers = [];
-        const step = depth / (count + 1);
-        for (let i = 0; i < count; i++) {
-            const zone = i === 0 ? 'front' : i === count - 1 ? 'back' : 'middle';
-            tiers.push({ zone, height: i * 0.3 });
-        }
-        return tiers;
     }
     
     #buildRadiusFn(rng) {
