@@ -86,7 +86,11 @@ const COLOR_GLSL = /* glsl */`
 `;
 
 function groundMaterial(uniforms, outer) {
-    const material = new THREE.MeshLambertMaterial();
+    const material = new THREE.MeshStandardMaterial({
+        roughness: 0.93,
+        metalness: 0,
+        envMapIntensity: 0.35
+    });
     material.onBeforeCompile = (shader) => {
         Object.assign(shader.uniforms, uniforms);
         shader.vertexShader = shader.vertexShader
@@ -97,14 +101,25 @@ function groundMaterial(uniforms, outer) {
                 vGround = position; vLane = lane; vWater = water; vSteep = normal.y;`);
         shader.fragmentShader = shader.fragmentShader
             .replace('#include <common>', `#include <common>
-                uniform sampler2D uDistances, uDetail, uShade; uniform vec2 uOrigin, uSize; uniform vec4 uShadeRect; uniform float uLinks, uBeach;
+                uniform sampler2D uDistances, uDetail, uShade, uAO;
+                uniform vec2 uOrigin, uSize;
+                uniform vec4 uShadeRect, uAORect;
+                uniform float uLinks, uBeach, uAOStrength;
                 varying vec3 vGround; varying float vLane; varying float vWater; varying float vSteep;`)
             .replace('#include <map_fragment>', (outer ? `
                 vec2 inside = min(vGround.xz - uOrigin, uOrigin + uSize - 1.0 - vGround.xz);
                 if (min(inside.x, inside.y) > 0.5) discard;` : '') + COLOR_GLSL)
+            .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+                float groundRoughness = texture2D(uDetail, vGround.xz * 0.19).g;
+                roughnessFactor = clamp(roughnessFactor + (groundRoughness - 0.5) * 0.18, 0.0, 1.0);`)
             .replace('#include <lights_fragment_end>', outer ? '#include <lights_fragment_end>' : `#include <lights_fragment_end>
                 vec2 shadeUv = (vGround.xz - uShadeRect.xy) / uShadeRect.zw;
-                reflectedLight.directDiffuse *= 1.0 - texture2D(uShade, vec2(shadeUv.x, 1.0 - shadeUv.y)).a;`);
+                reflectedLight.directDiffuse *= 1.0 - texture2D(uShade, vec2(shadeUv.x, 1.0 - shadeUv.y)).a;`)
+            .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+                vec2 aoUv = (vGround.xz - uAORect.xy) / uAORect.zw;
+                float ambient = texture2D(uAO, aoUv).r;
+                reflectedLight.indirectDiffuse *= mix(1.0, ambient, uAOStrength);
+                reflectedLight.indirectSpecular *= mix(1.0, ambient, uAOStrength);`);
     };
     material.customProgramCacheKey = () => `ground-${outer}`;
     return material;

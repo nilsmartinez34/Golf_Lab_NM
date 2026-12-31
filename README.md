@@ -9,6 +9,10 @@ Un jeu de golf 3D avec quatre parcours de 18 trous, et trois modes de practice :
 
 Tout est en HTML, CSS et JavaScript, sans installation, sans compilation et sans connexion internet.
 
+### Rendu 3D
+
+Le décor combine bruit fractal et cartes de relief, sol PBR à rugosité variable, occlusion ambiante, HDRI procédural, ombres douces, reflets plans de l’eau, translucidité des feuillages, particules, lumière volumétrique et étalonnage ACES. Le preset `balanced` privilégie la fidélité ; `lite` réduit les reflets, l’occlusion et le post-traitement sur mobile. Ajouter `?quality=balanced` ou `?quality=lite` à l’URL force le preset.
+
 ## Lancer le jeu
 
 Double-cliquez sur `GolfLab.exe`. Il sert le dossier sur `http://localhost:8130` (ou le port libre suivant, jusqu'à 8139) et ouvre votre navigateur. Fermez sa fenêtre pour tout arrêter.

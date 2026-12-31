@@ -81,9 +81,10 @@ export class Sky {
         this.stage = new THREE.Scene();
         this.stage.add(this.quad);
         this.camera = new THREE.Camera();
-        this.sunDir = new THREE.Vector3();
-        this.sunColor = new THREE.Color();
-        this.horizon = new THREE.Color();
+        this.sunDir = new THREE.Vector3(0.3, 0.8, 0.2).normalize();
+        this.sunColor = new THREE.Color('#fff2dc');
+        this.horizon = new THREE.Color('#c3dcf0');
+        this.sunPower = 3.3;
     }
 
     paint(seed) {

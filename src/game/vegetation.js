@@ -186,39 +186,63 @@ function makeTuft(blades, spread, lean) {
 }
 
 /** Valeurs partagées par toutes les plantes : temps, vent et ombres au sol. */
+const whiteAO = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+whiteAO.needsUpdate = true;
 const wind = {
     uTime: { value: 0 },
     uWind: { value: new THREE.Vector3(1, 0, 0) },
     uShade: { value: null },
-    uShadeRect: { value: new THREE.Vector4() }
+    uShadeRect: { value: new THREE.Vector4() },
+    uAO: { value: whiteAO },
+    uAORect: { value: new THREE.Vector4(0, 0, 1, 1) },
+    uAOStrength: { value: 0.6 },
+    uSunDirection: { value: new THREE.Vector3(0, 1, 0) },
+    uSunColor: { value: new THREE.Color('#fff2dc') }
 };
 
 /** Matériau végétal : oscille au vent, et s'éclaire pareil des deux côtés. */
-function plantMaterial({ map = null, sway, height, key, shaded = false }) {
+function plantMaterial({ map = null, sway, height, key, shaded = false, translucency = 0.22 }) {
     const material = new THREE.MeshLambertMaterial({
         map, vertexColors: true, side: THREE.DoubleSide, alphaTest: map ? 0.42 : 0
     });
     material.onBeforeCompile = (shader) => {
         Object.assign(shader.uniforms, wind);
+        shader.uniforms.uTranslucency = { value: translucency };
         shader.vertexShader = shader.vertexShader
-            .replace('#include <common>', '#include <common>\nuniform float uTime; uniform vec3 uWind;')
+            .replace('#include <common>', `#include <common>
+                uniform float uTime; uniform vec3 uWind;
+                uniform sampler2D uShade, uAO; uniform vec4 uShadeRect, uAORect;
+                varying vec3 vPlantWorld; varying vec3 vPlantNormal;
+                varying float vSun; varying float vAmbient;`)
             .replace('#include <begin_vertex>', `#include <begin_vertex>
                 vec3 root = instanceMatrix[3].xyz;
                 float bend = pow(clamp(position.y / ${height.toFixed(1)}, 0.0, 1.0), 1.6) * ${sway.toFixed(3)} * uWind.z;
                 float gust = sin(uTime * 1.7 + root.x * 0.11 + root.z * 0.09) * 0.6 + sin(uTime * 3.9 + root.x + position.x) * 0.25 + 0.5;
-                transformed.xz += (vec2(uWind.x, uWind.y) * gust) * bend;`);
-        if (shaded) {
-            shader.vertexShader = shader.vertexShader
-                .replace('#include <common>', '#include <common>\nuniform sampler2D uShade; uniform vec4 uShadeRect; varying float vSun;')
-                .replace('vec3 root = instanceMatrix[3].xyz;', `vec3 root = instanceMatrix[3].xyz;
-                    vec2 shadeUv = (root.xz - uShadeRect.xy) / uShadeRect.zw;
-                    vSun = 1.0 - textureLod(uShade, vec2(shadeUv.x, 1.0 - shadeUv.y), 0.0).a;`);
-            shader.fragmentShader = shader.fragmentShader
-                .replace('#include <common>', '#include <common>\nvarying float vSun;')
-                .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= vSun;');
-        }
-        shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>',
-            'float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;');
+                transformed.xz += (vec2(uWind.x, uWind.y) * gust) * bend;
+                vec4 plantWorld = modelMatrix * instanceMatrix * vec4(transformed, 1.0);
+                vPlantWorld = plantWorld.xyz;
+                vPlantNormal = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal);
+                vec2 aoUv = (root.xz - uAORect.xy) / uAORect.zw;
+                vAmbient = texture2D(uAO, aoUv).r;
+                vSun = 1.0;
+                ${shaded ? `vec2 shadeUv = (root.xz - uShadeRect.xy) / uShadeRect.zw;
+                vSun = 1.0 - textureLod(uShade, vec2(shadeUv.x, 1.0 - shadeUv.y), 0.0).a;` : ''}`);
+        shader.fragmentShader = shader.fragmentShader
+            .replace('#include <common>', `#include <common>
+                uniform vec3 uSunDirection, uSunColor;
+                uniform float uAOStrength, uTranslucency;
+                varying vec3 vPlantWorld; varying vec3 vPlantNormal;
+                varying float vSun; varying float vAmbient;`)
+            .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+                reflectedLight.directDiffuse *= vSun;
+                reflectedLight.indirectDiffuse *= mix(1.0, vAmbient, uAOStrength);
+                vec3 plantView = normalize(cameraPosition - vPlantWorld);
+                vec3 plantSun = normalize(uSunDirection);
+                float transmission = pow(max(-dot(plantView, plantSun), 0.0), 3.0);
+                float leaf = 0.35 + 0.65 * abs(dot(normalize(vPlantNormal), plantSun));
+                reflectedLight.indirectDiffuse += uSunColor * transmission * leaf * uTranslucency;`)
+            .replace('#include <normal_fragment_begin>',
+                'float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;');
     };
     material.customProgramCacheKey = () => `plant-${key}`;
     return material;
@@ -323,11 +347,18 @@ export class Vegetation {
         this.trees = trees;
         this.quality = quality;
         this.nearTrees = quality.nearTrees;
+        this.shade = shade;
+        this.sky = sky;
         this.group = new THREE.Group();
         this.owned = [];
         wind.uWind.value.set(Math.sin(windState.heading), -Math.cos(windState.heading), clamp(windState.speed / 16, 0.15, 1.6));
         wind.uShade.value = shade.uniforms.uShade.value;
         wind.uShadeRect.value = shade.uniforms.uShadeRect.value;
+        wind.uAO.value = shade.uniforms.uAO.value;
+        wind.uAORect.value = shade.uniforms.uAORect.value;
+        wind.uAOStrength.value = shade.uniforms.uAOStrength.value;
+        wind.uSunDirection.value.copy(sky.sunDir);
+        wind.uSunColor.value.copy(sky.sunColor);
         this.impostor = getImpostor(renderer, sky, quality);
 
         this.#addTrees(trees);
@@ -522,7 +553,14 @@ export class Vegetation {
         });
     }
 
-    update(time) { wind.uTime.value = time; }
+    update(time) {
+        wind.uTime.value = time;
+        wind.uAO.value = this.shade.uniforms.uAO.value;
+        wind.uAORect.value = this.shade.uniforms.uAORect.value;
+        wind.uAOStrength.value = this.shade.uniforms.uAOStrength.value;
+        wind.uSunDirection.value.copy(this.sky.sunDir);
+        wind.uSunColor.value.copy(this.sky.sunColor);
+    }
 
     dispose() {
         this.owned.forEach((mesh) => mesh.dispose());

@@ -4,6 +4,7 @@
  */
 import * as THREE from 'three';
 import { QUALITY } from './quality.js';
+import { ambientOcclusion } from './occlusion.js';
 
 export class ShadeMap {
     constructor(renderer, quality = QUALITY.balanced) {
@@ -13,18 +14,37 @@ export class ShadeMap {
             depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter
         });
         this.target.texture.anisotropy = 4;
+        this.aoTexture = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+        this.aoTexture.needsUpdate = true;
         this.uniforms = {
             uShade: { value: this.target.texture },
-            uShadeRect: { value: new THREE.Vector4() } // origine x, z puis taille
+            uShadeRect: { value: new THREE.Vector4() },
+            uAO: { value: this.aoTexture },
+            uAORect: { value: new THREE.Vector4(0, 0, 1, 1) },
+            uAOStrength: { value: quality.aoStrength }
         };
         this.flat = new THREE.MeshBasicMaterial({ colorWrite: false });
         this.catcher = new THREE.ShadowMaterial({ opacity: 1, side: THREE.DoubleSide });
         this.tiny = new THREE.WebGLRenderTarget(4, 4);
     }
 
+    bakeAmbient(field) {
+        const { data, width, height, step } = ambientOcclusion(field, this.quality.aoStep || 1);
+        const texture = new THREE.DataTexture(data, width, height, THREE.RGBAFormat);
+        texture.minFilter = texture.magFilter = THREE.LinearFilter;
+        texture.colorSpace = THREE.NoColorSpace;
+        texture.generateMipmaps = false;
+        texture.needsUpdate = true;
+        this.aoTexture.dispose();
+        this.aoTexture = texture;
+        this.uniforms.uAO.value = texture;
+        this.uniforms.uAORect.value.set(field.x0 - step * 0.5, field.z0 - step * 0.5, width * step, height * step);
+    }
+
     /** @param casters groupe projetant une ombre, @param ground groupe du terrain */
     bake(field, sunDir, casters, ground) {
         const { renderer } = this;
+        this.bakeAmbient(field);
         this.uniforms.uShadeRect.value.set(field.x0, field.z0, field.nx - 1, field.nz - 1);
 
         const sun = new THREE.DirectionalLight();
@@ -32,6 +52,7 @@ export class ShadeMap {
         sun.shadow.mapSize.set(this.quality.shadowMap, this.quality.shadowMap);
         sun.shadow.bias = -0.0006;
         sun.shadow.normalBias = 0.1;
+        sun.shadow.radius = this.quality.shadowRadius;
         let low = Infinity, high = -Infinity;
         for (const y of field.height) {
             low = Math.min(low, y);
@@ -84,6 +105,7 @@ export class ShadeMap {
     dispose() {
         this.target.dispose();
         this.tiny.dispose();
+        this.aoTexture.dispose();
         this.flat.dispose();
         this.catcher.dispose();
     }

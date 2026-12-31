@@ -1,27 +1,33 @@
 /**
- * Plans d'eau : reflet du ciel, vaguelettes, éclat du soleil et bord transparent.
+ * Plans d'eau : reflets plans du décor et du ciel, vaguelettes, éclat du soleil et bord transparent.
  * La mer ajoute la houle, une teinte plus bleue et l'écume du rivage.
  */
 import * as THREE from 'three';
 import { SEA_LEVEL } from './holeField.js';
 import { waterNormals } from './textures.js';
 import { QUALITY } from './quality.js';
+import { PlanarReflection } from './reflection.js';
 
 const VERTEX = /* glsl */`
 attribute float depth;
-varying vec3 vWorld; varying float vDepth;
+uniform mat4 uReflectionMatrix;
+varying vec3 vWorld; varying float vDepth; varying vec4 vReflection;
 #include <common>
 #include <fog_pars_vertex>
 void main(){
-    vWorld = position; vDepth = depth;
-    vec4 mvPosition = viewMatrix * vec4(position, 1.0);
+    vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+    vWorld = worldPosition.xyz; vDepth = depth;
+    vReflection = uReflectionMatrix * worldPosition;
+    vec4 mvPosition = viewMatrix * worldPosition;
     gl_Position = projectionMatrix * mvPosition;
     #include <fog_vertex>
 }`;
 
 const FRAGMENT = /* glsl */`
-uniform sampler2D uNormals, uSky; uniform float uTime, uSea; uniform vec3 uSun, uLight; uniform vec2 uWind;
-varying vec3 vWorld; varying float vDepth;
+uniform sampler2D uNormals, uSky, uReflection;
+uniform float uTime, uSea, uReflectionStrength;
+uniform vec3 uSun, uLight; uniform vec2 uWind;
+varying vec3 vWorld; varying float vDepth; varying vec4 vReflection;
 #include <common>
 #include <fog_pars_fragment>
 vec3 skyAt(vec3 d){
@@ -46,6 +52,9 @@ void main(){
     // La lisière des arbres se reflète sous le ciel
     float trees = smoothstep(0.17, 0.06, R.y + n1.x * 0.12) * 0.86 * (1.0 - uSea);
     vec3 mirror = mix(skyAt(normalize(R)) * 0.72, vec3(0.030, 0.062, 0.026), trees);
+    vec2 reflectionUv = vReflection.xy / max(vReflection.w, 0.0001) + n * 0.018;
+    vec3 planar = texture2D(uReflection, clamp(reflectionUv, 0.001, 0.999)).rgb;
+    mirror = mix(mirror, planar, uReflectionStrength * (1.0 - smoothstep(500.0, 1500.0, dist) * 0.5));
     vec3 col = mix(deep, mirror, clamp(fresnel * 1.1 + 0.05, 0.0, 1.0));
     // Écume : franges qui avancent vers la côte, et moutons au large
     float fringe = sin(vDepth * 3.2 + uTime * 0.9 + n2.x * 14.0) * 0.5 + 0.5;
@@ -61,30 +70,57 @@ void main(){
 }`;
 
 export class Water {
-    constructor(field, sky, wind, quality = QUALITY.balanced) {
+    constructor(field, sky, wind, quality = QUALITY.balanced, renderer = sky.renderer) {
         this.group = new THREE.Group();
         this.quality = quality;
-        const material = () => new THREE.ShaderMaterial({
-            vertexShader: VERTEX,
-            fragmentShader: FRAGMENT,
-            transparent: true,
-            depthWrite: false,
-            fog: true,
-            uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
-                uNormals: { value: null }, uSky: { value: null }, uTime: { value: 0 }, uSea: { value: 0 },
-                uSun: { value: new THREE.Vector3() }, uLight: { value: new THREE.Color() },
-                uWind: { value: new THREE.Vector2() }
-            }])
-        });
-        this.materials = [material(), material()];
-        this.materials.forEach(({ uniforms: u }, i) => {
-            u.uSea.value = i;
+        this.reflections = [];
+        this.reflectionMap = new Map();
+        this.lakeMaterials = new Map();
+        this.materials = [];
+        this.reflectionCursor = 0;
+        this.reflectionTick = 0;
+        this.reflectionPrimed = false;
+        const reflectionAt = (level) => {
+            const key = level.toFixed(4);
+            if (!this.reflectionMap.has(key)) {
+                const reflection = new PlanarReflection(renderer, quality);
+                reflection.setLevel(level);
+                this.reflectionMap.set(key, reflection);
+                this.reflections.push(reflection);
+            }
+            return this.reflectionMap.get(key);
+        };
+        const materialAt = (level, sea) => {
+            const reflection = reflectionAt(level);
+            const material = new THREE.ShaderMaterial({
+                vertexShader: VERTEX,
+                fragmentShader: FRAGMENT,
+                transparent: true,
+                depthWrite: false,
+                fog: true,
+                uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
+                    uNormals: { value: null }, uSky: { value: null }, uTime: { value: 0 }, uSea: { value: sea },
+                    uSun: { value: new THREE.Vector3() }, uLight: { value: new THREE.Color() },
+                    uWind: { value: new THREE.Vector2() }, uReflection: { value: null },
+                    uReflectionMatrix: { value: new THREE.Matrix4() }, uReflectionStrength: { value: quality.reflectionStrength }
+                }])
+            });
+            const u = material.uniforms;
             u.uNormals.value = waterNormals();
             u.uSky.value = sky.target.texture;
             u.uSun.value.copy(sky.sunDir);
             u.uLight.value.copy(sky.sunColor);
             u.uWind.value.set(-Math.sin(wind.heading), Math.cos(wind.heading));
-        });
+            u.uReflection.value = reflection.target.texture;
+            u.uReflectionMatrix.value = reflection.textureMatrix;
+            this.materials.push(material);
+            return material;
+        };
+        for (const lake of field.lakes) {
+            const key = lake.level.toFixed(4);
+            if (!this.lakeMaterials.has(key)) this.lakeMaterials.set(key, materialAt(lake.level, 0));
+        }
+        if (field.coast) this.seaMaterial = materialAt(SEA_LEVEL, 1);
         this.#addLakes(field);
         if (field.coast) this.#addSea(field);
     }
@@ -104,7 +140,7 @@ export class Water {
                 depth[i] = Math.min(lake.level - field.heightAt(x, z), (1.5 - field.waterDistance(x, z)) * 0.4);
             }
             geometry.setAttribute('depth', new THREE.BufferAttribute(depth, 1));
-            const mesh = new THREE.Mesh(geometry, this.materials[0]);
+            const mesh = new THREE.Mesh(geometry, this.lakeMaterials.get(lake.level.toFixed(4)));
             mesh.renderOrder = 1;
             this.group.add(mesh);
         }
@@ -139,18 +175,28 @@ export class Water {
         geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
         geometry.setAttribute('depth', new THREE.Float32BufferAttribute(depth, 1));
         geometry.setIndex(index);
-        const mesh = new THREE.Mesh(geometry, this.materials[1]);
+        const mesh = new THREE.Mesh(geometry, this.seaMaterial);
         mesh.frustumCulled = false;
         mesh.renderOrder = 1;
         this.group.add(mesh);
     }
 
-    update(time) {
+    update(time, scene, camera) {
         for (const material of this.materials) material.uniforms.uTime.value = time;
+        if (!this.reflections.length) return;
+        if (!this.reflectionPrimed) {
+            for (const reflection of this.reflections) reflection.update(scene, camera, this.group, true);
+            this.reflectionPrimed = true;
+            return;
+        }
+        if (this.reflectionTick++ % this.quality.reflectionInterval !== 0) return;
+        const reflection = this.reflections[this.reflectionCursor++ % this.reflections.length];
+        reflection.update(scene, camera, this.group, true);
     }
 
     dispose() {
         this.group.children.forEach((m) => m.geometry.dispose());
         this.materials.forEach((m) => m.dispose());
+        this.reflections.forEach((reflection) => reflection.dispose());
     }
 }
