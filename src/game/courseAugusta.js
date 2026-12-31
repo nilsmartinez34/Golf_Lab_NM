@@ -8,9 +8,35 @@
  * 7 555 yards. Coordonnées (s, off) comme dans course.js.
  * Les graines 81 à 98 sont distinctes de celles des autres parcours.
  */
+import {
+    greenMatrixFromLegacy, greenKidney as kidney, greenPear as pear, greenCustom as custom,
+    greenBump as bump, greenHollow as hollow, greenRidge as ridge
+} from './matrices/greenMatrix.js';
+
 export const COURSE_NAME = 'Augusta National — Inspiré';
 
 const FIRST_SEED = 80;
+
+const GREEN_STYLES = {
+    1: { shape: kidney(0.24, 20), elevation: { features: [bump(0, 0, 0.35, 5), hollow(-8, 5, 0.25, 4), hollow(8, 4, 0.22, 4)] } },
+    2: { shape: pear('front'), elevation: { tiers: [{ zone: 'front', height: 0 }, { zone: 'middle', height: 0.25 }, { zone: 'back', height: 0.5 }], features: [ridge(-10, -4, 10, 4, 0.3, 3)] } },
+    3: { shape: kidney(0.22, -15), elevation: { features: [hollow(-5, 0, 0.3, 4), bump(6, -4, 0.2, 3)] } },
+    4: { shape: custom([10, 13, 17, 16, 12, 10, 13, 14]), elevation: { tiers: [{ zone: 'front', height: 0 }, { zone: 'back', height: 0.35 }], features: [ridge(-8, 2, 8, -2, 0.25, 3)] } },
+    5: { shape: kidney(0.2, 35), elevation: { features: [ridge(-10, -6, 10, 6, 0.45, 3), hollow(-5, 5, 0.25, 4), bump(7, -3, 0.25, 3)] } },
+    6: { shape: pear('back'), elevation: { features: [ridge(-6, 0, 6, 0, 0.25, 2.5)] } },
+    7: { shape: kidney(0.3, -25), elevation: { features: [bump(-4, -3, 0.35, 4), bump(6, 3, 0.3, 4), hollow(0, 6, 0.25, 4)] } },
+    8: { shape: custom([16, 17, 16, 14, 13, 14, 16, 17]), elevation: { tiers: [{ zone: 'front', height: 0 }, { zone: 'middle', height: 0.25 }, { zone: 'back', height: 0.5 }], features: [ridge(-8, 0, 8, 0, 0.25, 3)] } },
+    9: { shape: custom([13, 16, 15, 12, 10, 12, 15, 16]), elevation: { tiers: [{ zone: 'front', height: 0 }, { zone: 'middle', height: 0.25 }, { zone: 'back', height: 0.5 }], features: [hollow(-4, 2, 0.25, 3), bump(5, -4, 0.25, 3)] } },
+    10: { shape: kidney(0.18, 10), elevation: { slope: { amount: 2.8, direction: 'right' }, features: [ridge(-10, 0, 10, 0, 0.3, 3)] } },
+    11: { shape: pear('front'), elevation: { slope: { amount: 3, direction: 'right' }, features: [hollow(4, 0, 0.25, 3)] } },
+    12: { shape: custom([8, 11, 18, 17, 12, 8, 9, 10]), elevation: { slope: { amount: 2.8, direction: 'front_left' }, features: [ridge(-8, -4, 8, 4, 0.25, 2.5)] } },
+    13: { shape: kidney(0.25, -20), elevation: { features: [hollow(-4, 2, 0.25, 3), bump(5, -3, 0.2, 3)] } },
+    14: { shape: custom([14, 19, 17, 13, 14, 15, 19, 16]), elevation: { features: [bump(-5, -4, 0.4, 4), bump(6, 3, 0.35, 4), hollow(0, 6, 0.3, 4), ridge(-10, -2, 10, 2, 0.25, 3)] } },
+    15: { shape: custom([15, 16, 14, 13, 14, 15, 16, 15]), elevation: { features: [bump(0, 0, 0.35, 4), hollow(-7, 3, 0.25, 3), hollow(7, 3, 0.25, 3)] } },
+    16: { shape: pear('back'), elevation: { tiers: [{ zone: 'front', height: 0 }, { zone: 'back', height: 0.35 }], features: [ridge(-6, 0, 6, 0, 0.2, 2.5)] } },
+    17: { shape: kidney(0.28, 30), elevation: { features: [ridge(-10, -6, 10, -6, 0.45, 3), bump(-4, 2, 0.3, 4), hollow(5, 5, 0.25, 4)] } },
+    18: { shape: custom([14, 18, 17, 13, 12, 13, 17, 18]), elevation: { tiers: [{ zone: 'front', height: 0 }, { zone: 'middle', height: 0.3 }, { zone: 'back', height: 0.6 }], features: [ridge(-8, 0, 8, 0, 0.3, 3), hollow(4, 4, 0.25, 3)] } }
+};
 
 export const HOLES = [
     {
@@ -211,6 +237,9 @@ export const HOLES = [
         trees: [[340, 30, 'pine', 1.1]],
         advice: 'Le dernier trou demande un approach maîtrisé : le green fuit et l’eau reste à gauche.'
     }
-].map((hole) => ({ ...hole, green: { ...hole.green, stimp: 14 }, seed: FIRST_SEED + hole.n }));
+].map((hole) => {
+    const green = { ...hole.green, stimp: 14 };
+    return { ...hole, green, greenMatrix: greenMatrixFromLegacy(green, GREEN_STYLES[hole.n]), seed: FIRST_SEED + hole.n };
+});
 
 export const COURSE_PAR = HOLES.reduce((sum, hole) => sum + hole.par, 0);
