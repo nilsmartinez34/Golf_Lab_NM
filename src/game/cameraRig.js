@@ -130,7 +130,7 @@ export class CameraRig {
 
     #orbit(dt) {
         this.clock += dt;
-        const { green } = this.field;
+        const green = this.field.green.center ?? this.field.green;
         const angle = 0.5 + this.clock * 0.022;
         this.wantEye.set(green.x + Math.sin(angle) * 64, this.field.greenY + 13, green.z + Math.cos(angle) * 64);
         this.wantLook.set(green.x - Math.sin(angle) * 6, this.field.greenY + 5, green.z - Math.cos(angle) * 6);

@@ -35,6 +35,12 @@ export class World {
         this.canvas = canvas;
         this.quality = detectQuality();
         this.renderer = new THREE.WebGLRenderer({ canvas, antialias: this.quality.antialias, powerPreference: 'high-performance' });
+        this.contextLost = false;
+        this.canvas.addEventListener('webglcontextlost', (event) => {
+            event.preventDefault();
+            this.contextLost = true;
+        });
+        this.canvas.addEventListener('webglcontextrestored', () => this.#restoreContext());
         this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
         this.renderer.toneMappingExposure = EXPOSURE;
         // Fond par défaut couleur "enamel-deep" du body (#092a1f) pour éviter le noir pur
@@ -161,7 +167,23 @@ export class World {
         }
     }
 
+    #restoreContext() {
+        if (!this.field || !this.holeGroup || !this.vegetation || !this.terrain) {
+            this.contextLost = false;
+            return;
+        }
+        try {
+            this.scene.environment = this.sky.paint(this.field.seed);
+            this.vegetation.restoreContext(this.renderer, this.sky);
+            this.shade.bake(this.field, this.sky.sunDir, this.vegetation.casters, this.terrain.group);
+            this.contextLost = false;
+        } catch (error) {
+            console.error('[GolfLab] Restauration WebGL impossible:', error);
+        }
+    }
+
     render(dt) {
+        if (this.contextLost) return;
         if (!this.field) {
             // Render the scene even without a loaded hole (sky, lights, dome)
             // so the screen isn't completely black.

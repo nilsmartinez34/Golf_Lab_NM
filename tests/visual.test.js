@@ -1,6 +1,10 @@
+import * as THREE from 'three';
 import { ParticlePool } from '../src/game/particles.js';
 import { qualityByName } from '../src/game/quality.js';
-import { Trail, makeMarkers } from '../src/game/props.js';
+import { Trail, makeMarkers, SlopeGrid } from '../src/game/props.js';
+import { CameraRig } from '../src/game/cameraRig.js';
+import { HoleField } from '../src/game/holeField.js';
+import { HOLES } from '../src/game/course.js';
 import { describe, test, expect } from './runner.js';
 
 const field = {
@@ -66,6 +70,21 @@ describe('Rendu procédural', () => {
         expect(mesh.geometry.attributes.color.count).toBe(mesh.geometry.attributes.position.count);
         mesh.geometry.dispose();
         mesh.material.dispose();
+    });
+
+    test('la caméra et la grille de pente utilisent le centre GreenMatrix', () => {
+        const field = new HoleField(HOLES[0]);
+        const camera = new THREE.PerspectiveCamera(50, 1.6, 0.08, 3000);
+        const rig = new CameraRig(camera);
+        rig.setField(field);
+        rig.orbit();
+        const sim = { pos: { x: 0, y: field.teeY, z: 0 } };
+        rig.update(1 / 60, { sim, aim: 0, putting: false });
+        expect(camera.position.toArray().every(Number.isFinite)).toBe(true);
+        expect(rig.look.toArray().every(Number.isFinite)).toBe(true);
+        const slopes = new SlopeGrid(field);
+        expect(slopes.mesh.geometry.attributes.position.count).toBeGreaterThan(0);
+        slopes.dispose();
     });
 
     test('le preset lite réduit les ressources GPU', () => {

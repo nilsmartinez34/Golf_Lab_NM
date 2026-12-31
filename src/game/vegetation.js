@@ -513,6 +513,15 @@ export class Vegetation {
         if (grass.instanceColor) grass.instanceColor.needsUpdate = true;
     }
 
+    restoreContext(renderer, sky) {
+        this.impostor.dispose();
+        this.impostor = getImpostor(renderer, sky, this.quality);
+        this.group.traverse((object) => {
+            const uniforms = object.material?.uniforms;
+            if (uniforms?.uMap) uniforms.uMap.value = this.impostor.texture;
+        });
+    }
+
     update(time) { wind.uTime.value = time; }
 
     dispose() {

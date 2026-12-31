@@ -292,7 +292,9 @@ export class LandingRing {
 export class SlopeGrid {
     constructor(field) {
         const position = [], slope = [], phase = [];
-        const { x: cx, z: cz, reach } = field.green;
+        const green = field.green.center ?? field.green;
+        const { x: cx, z: cz } = green;
+        const { reach } = field.green;
         for (let z = cz - reach; z <= cz + reach; z += 1.1) {
             for (let x = cx - reach; x <= cx + reach; x += 1.1) {
                 if (field.greenDistance(x, z) > -0.4) continue;
