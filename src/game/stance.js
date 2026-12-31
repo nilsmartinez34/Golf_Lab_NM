@@ -36,6 +36,7 @@ export class StanceSlider {
 
     #point(e) {
         const box = this.slider.getBoundingClientRect();
+        if (!box.height) return;
         const y = (e.clientY - box.top) / box.height * HEIGHT;
         const value = (MIDDLE - y) / TRAVEL;
         this.#edit(Math.abs(value) < SNAP ? 0 : value);

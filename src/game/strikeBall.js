@@ -50,6 +50,7 @@ export class StrikeBall {
     /** La surface suit le doigt. */
     #turn(e) {
         const reach = this.ball.clientWidth / 2 * Math.sin(TURN);
+        if (!reach) return;
         const dx = e.clientX - this.grip.x, dy = e.clientY - this.grip.y;
         this.grip = { x: e.clientX, y: e.clientY };
         this.#edit(this.shape - dx / reach, this.attack - dy / reach);

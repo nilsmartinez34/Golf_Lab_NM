@@ -99,35 +99,40 @@ export class World {
     loadHole(hole, wind) {
         this.#clearHole();
         this.wind = wind;
-        const field = new HoleField(hole);
-        const trees = plantTrees(field);
-        this.particles = new ParticlePool(field, this.quality);
-        this.field = field;
-        this.trees = trees;
+        try {
+            const field = new HoleField(hole);
+            const trees = plantTrees(field);
+            this.particles = new ParticlePool(field, this.quality);
+            this.field = field;
+            this.trees = trees;
 
-        this.scene.environment = this.sky.paint(field.seed);
-        this.scene.fog = new THREE.FogExp2(new THREE.Color(), 0.00115);
-        const haze = toneMapped(this.sky.horizon);
-        // Le brouillard est mélangé après conversion d'affichage : on fournit la valeur finale
-        this.scene.fog.color.copy(haze);
+            this.scene.environment = this.sky.paint(field.seed);
+            this.scene.fog = new THREE.FogExp2(new THREE.Color(), 0.00115);
+            const haze = toneMapped(this.sky.horizon);
+            // Le brouillard est mélangé après conversion d'affichage : on fournit la valeur finale
+            this.scene.fog.color.copy(haze);
 
-        this.terrain = new Terrain(field, this.shade);
-        this.water = new Water(field, this.sky, wind, this.quality);
-        this.vegetation = new Vegetation(field, trees, this.renderer, this.sky, wind, this.shade, this.quality);
-        this.flag = new Flag(field, wind);
-        this.markers = makeMarkers(field);
-        this.slopes = new SlopeGrid(field);
-        this.holeGroup = new THREE.Group();
-        this.holeGroup.add(this.terrain.group, this.water.group, this.vegetation.group,
-            this.flag.group, this.markers, this.slopes.mesh, this.particles.mesh);
-        this.particles.resize((this.canvas.clientHeight || window.innerHeight) * this.ratio);
-        this.scene.add(this.holeGroup);
-        this.sun.color.copy(this.sky.sunColor);
-        this.sun.intensity = this.sky.sunPower;
-        this.sun.position.copy(this.sky.sunDir);
-        this.shade.bake(field, this.sky.sunDir, this.vegetation.casters, this.terrain.group);
-        this.vegetation.sortTrees(this.camera.position, true);
-        return field;
+            this.terrain = new Terrain(field, this.shade);
+            this.water = new Water(field, this.sky, wind, this.quality);
+            this.vegetation = new Vegetation(field, trees, this.renderer, this.sky, wind, this.shade, this.quality);
+            this.flag = new Flag(field, wind);
+            this.markers = makeMarkers(field);
+            this.slopes = new SlopeGrid(field);
+            this.holeGroup = new THREE.Group();
+            this.holeGroup.add(this.terrain.group, this.water.group, this.vegetation.group,
+                this.flag.group, this.markers, this.slopes.mesh, this.particles.mesh);
+            this.particles.resize((this.canvas.clientHeight || window.innerHeight) * this.ratio);
+            this.scene.add(this.holeGroup);
+            this.sun.color.copy(this.sky.sunColor);
+            this.sun.intensity = this.sky.sunPower;
+            this.sun.position.copy(this.sky.sunDir);
+            this.shade.bake(field, this.sky.sunDir, this.vegetation.casters, this.terrain.group);
+            this.vegetation.sortTrees(this.camera.position, true);
+            return field;
+        } catch (error) {
+            this.#clearHole();
+            throw error;
+        }
     }
 
     #clearHole() {
@@ -146,7 +151,8 @@ export class World {
     }
 
     resize() {
-        const width = this.canvas.clientWidth || window.innerWidth, height = this.canvas.clientHeight || window.innerHeight;
+        const width = Math.max(1, this.canvas.clientWidth || window.innerWidth || 1);
+        const height = Math.max(1, this.canvas.clientHeight || window.innerHeight || 1);
         this.renderer.setPixelRatio(this.ratio);
         this.renderer.setSize(width, height, false);
         this.camera.aspect = width / height;

@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { World } from './world.js';
 import { CameraRig } from './cameraRig.js';
-import { BallSim, STEP, greenStimp } from './ballSim.js';
+import { BallSim, STEP } from './ballSim.js';
 import { SwingInput } from './swingInput.js';
 import { Minimap } from './minimap.js';
 import { Round } from './round.js';
@@ -197,12 +197,12 @@ export class Game {
             this.sim.place(0, 0);
             this.rig.setField(this.field);
             this.minimap.setField(this.field, this.world.trees);
-            this.loaded = hole;
             this.world.vegetation.setFocus(0, 0);
             this.hud.loading(null);
             
             // Met à jour l'affichage météo
             if (this.hud.setWeather) this.hud.setWeather(this.weather);
+            this.loaded = hole;
         } catch (error) {
             console.error('[GolfLab] Erreur dans #loadHole:', error);
             throw error;
@@ -235,7 +235,7 @@ export class Game {
         const { pos } = this.sim;
         const surface = this.field.surfaceAt(pos.x, pos.z);
         Object.assign(this.shot, suggest(this.field, pos, surface), { surface });
-        this.shot.scale = puttScale(this.#pinDistance(), greenStimp(this.field));
+        this.shot.scale = puttScale(this.#pinDistance(), this.sim.stimp);
         this.shot.aim = defaultAim(this.field, pos, this.shot);
         this.strikeBall.set(0, 0);
         this.stance.set(0);
@@ -291,7 +291,7 @@ export class Game {
 
     #shotChanged() {
         this.hud.setShot(this.shot);
-        this.hud.setPutt(this.putting ? readPutt(this.field, this.sim.pos) : null);
+        this.hud.setPutt(this.putting ? readPutt(this.field, this.sim.pos, this.sim.stimp) : null);
         this.#strikeChanged();
     }
 

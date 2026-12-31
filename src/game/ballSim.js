@@ -95,6 +95,8 @@ export class BallSim {
         return Math.max(6, Math.min(16, base + this.stimpModifier));
     }
 
+    get stimp() { return this.#greenStimp(); }
+
     /** Résistance au roulement du green selon son stimp (mu ≈ 1.3 / stimp). */
     #greenRoll() { return SURFACES.green.roll * 10 / this.#greenStimp(); }
 

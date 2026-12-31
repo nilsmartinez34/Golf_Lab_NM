@@ -269,10 +269,7 @@ async function startGameWithConfig(config) {
         g.setRandomWeather();
     }
     
-    // Appliquer le stimp si spécifié
-    if (config.stimpBase !== null && config.stimpBase !== undefined) {
-        g.setStimpBase(config.stimpBase);
-    }
+    g.setStimpBase(config.stimpBase ?? null);
     
     goPlay();
 }
