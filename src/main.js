@@ -6,6 +6,9 @@ import { COURSES } from './game/courses.js';
 import { formatDiff } from './game/round.js';
 import { cardDiff } from './game/cards.js';
 import { Weather, WEATHER_TYPES, WEATHER_LABELS, defaultWeatherConfig } from './game/weather.js';
+import { logGameBuild } from './version.js';
+
+logGameBuild();
 
 const $ = (id) => document.getElementById(id);
 const show = (screen) => { document.body.dataset.screen = screen; };
