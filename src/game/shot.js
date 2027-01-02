@@ -80,8 +80,8 @@ export function strike(sim, shot, wind) {
 }
 
 /** Déroule le coup sans vent ni arbres, depuis la balle, sur le vrai relief. */
-export function previewShot(field, from, shot, ignorePin = false) {
-    const sim = new BallSim(field, []);
+export function previewShot(field, from, shot, ignorePin = false, conditions = {}) {
+    const sim = new BallSim(field, [], Math.random, conditions.stimpModifier, conditions.stimp, conditions);
     sim.ignorePin = ignorePin;
     sim.place(from.x, from.z);
     strike(sim, shot, null);
@@ -210,12 +210,12 @@ export function readPutt(field, from, stimp = greenStimp(field)) {
 }
 
 /** Puissance amenant la balle à hauteur du drapeau, sans vent ; null si hors de portée. */
-export function powerToPin(field, from, shot) {
+export function powerToPin(field, from, shot, conditions = {}) {
     const dx = field.pin.x - from.x, dz = field.pin.z - from.z;
     const distance = Math.hypot(dx, dz);
     if (shot.type === 'putt') return distance / shot.scale;
     const straight = { ...shot, aim: Math.atan2(dx, -dz), error: 0 };
-    const reach = (power) => previewShot(field, from, { ...straight, power }, true).summary.total;
+    const reach = (power) => previewShot(field, from, { ...straight, power }, true, conditions).summary.total;
     if (reach(MAX_POWER) < distance) return null;
     let low = 0.05, high = MAX_POWER;
     for (let i = 0; i < 7; i++) {

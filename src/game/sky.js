@@ -6,19 +6,24 @@ import * as THREE from 'three';
 import { makeRng } from './noise.js';
 import { QUALITY } from './quality.js';
 
-/** Ambiances : hauteur du soleil (degrés), couverture nuageuse, teintes. */
-const MOODS = [
-    { sun: 46, clouds: 0.42, light: '#fff2dc', power: 3.3, zenith: '#1f5fb4', horizon: '#c3dcf0' },
-    { sun: 34, clouds: 0.5, light: '#ffe6c0', power: 3.2, zenith: '#2763b0', horizon: '#cfdfee' },
-    { sun: 22, clouds: 0.46, light: '#ffcf96', power: 3.1, zenith: '#2f62a6', horizon: '#f0d9bd' },
-    { sun: 55, clouds: 0.62, light: '#fff6ea', power: 2.9, zenith: '#3a70b2', horizon: '#d3e0ea' }
-];
+/**
+ * Un ciel par temps : hauteur du soleil (degrés), couverture nuageuse, teintes des nuages
+ * et de la lumière, épaisseur de la brume et lumière ambiante.
+ */
+export const SKIES = {
+    sunny: { sun: 52, clouds: 0.3, light: '#fff2dc', power: 3.4, zenith: '#1f5fb4', horizon: '#c3dcf0', cloud: '#ffffff', haze: 1, ambient: 1.9 },
+    cloudy: { sun: 40, clouds: 0.76, light: '#eef0f3', power: 1.8, zenith: '#6a829c', horizon: '#c2cbd3', cloud: '#cfd3da', haze: 1.5, ambient: 2.1 },
+    windy: { sun: 45, clouds: 0.56, light: '#fff6ea', power: 2.9, zenith: '#2b69bd', horizon: '#d6e6f4', cloud: '#f2f5fa', haze: 0.9, ambient: 1.9 },
+    rainy: { sun: 30, clouds: 0.95, light: '#c3ccd6', power: 0.9, zenith: '#46525f', horizon: '#8d98a3', cloud: '#868e99', haze: 2.8, ambient: 1.7 },
+    sunrise: { sun: 15, clouds: 0.36, light: '#ffd3b0', power: 2.6, zenith: '#4d72ab', horizon: '#f5cdbb', cloud: '#ffe0d2', haze: 1.9, ambient: 1.5 },
+    sunset: { sun: 12, clouds: 0.46, light: '#ff9a55', power: 2.8, zenith: '#33467c', horizon: '#f2a264', cloud: '#ffc09a', haze: 1.5, ambient: 1.35 }
+};
 
 const VERTEX = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 
 const FRAGMENT = /* glsl */`
 varying vec2 vUv;
-uniform vec3 uSun, uZenith, uHorizon, uLight;
+uniform vec3 uSun, uZenith, uHorizon, uLight, uCloud;
 uniform float uClouds, uSeed;
 float hash(vec2 p){
     vec3 q = fract(vec3(mod(p, 289.0).xyx) * 0.1031); q += dot(q, q.yzx + 33.33);
@@ -51,9 +56,10 @@ void main(){
         vec3 cloud = mix(vec3(0.55, 0.61, 0.70), vec3(1.0) * mix(vec3(1.0), uLight, 0.35) * 1.16, lit);
         cloud += uLight * pow(s, 14.0) * 0.45;
         float haze = smoothstep(0.015, 0.20, dir.y);
-        col = mix(col, cloud, cover * haze * 0.95);
+        col = mix(col, cloud * uCloud, cover * haze * 0.95);
     }
-    col += uLight * smoothstep(0.99955, 0.99985, s) * 14.0;
+    // Le disque du soleil disparaît sous un ciel bouché
+    col += uLight * smoothstep(0.99955, 0.99985, s) * 14.0 * (1.0 - smoothstep(0.6, 0.9, uClouds));
     // Sous l'horizon : sol moyen, utile aux reflets
     col = mix(col, vec3(0.10, 0.15, 0.07), smoothstep(0.0, -0.06, dir.y));
     gl_FragColor = vec4(col, 1.0);
@@ -74,7 +80,7 @@ export class Sky {
             uniforms: {
                 uSun: { value: new THREE.Vector3() }, uZenith: { value: new THREE.Color() },
                 uHorizon: { value: new THREE.Color() }, uLight: { value: new THREE.Color() },
-                uClouds: { value: 0 }, uSeed: { value: 0 }
+                uCloud: { value: new THREE.Color() }, uClouds: { value: 0 }, uSeed: { value: 0 }
             }
         }));
         this.quad.frustumCulled = false;
@@ -87,9 +93,10 @@ export class Sky {
         this.sunPower = 3.3;
     }
 
-    paint(seed) {
+    paint(seed, weather = 'sunny') {
         const rng = makeRng(seed * 31 + 5);
-        const mood = MOODS[seed % MOODS.length];
+        const mood = SKIES[weather] ?? SKIES.sunny;
+        this.mood = mood;
         // Soleil de côté et plutôt derrière le joueur : relief lisible sans contre-jour
         const side = rng() < 0.5 ? -1 : 1;
         const azimuth = side * (0.9 + rng() * 0.9);
@@ -104,6 +111,7 @@ export class Sky {
         u.uZenith.value.set(mood.zenith);
         u.uHorizon.value.copy(this.horizon);
         u.uLight.value.copy(this.sunColor);
+        u.uCloud.value.set(mood.cloud);
         u.uClouds.value = mood.clouds;
         u.uSeed.value = rng() * 40;
 

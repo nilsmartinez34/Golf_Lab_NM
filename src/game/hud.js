@@ -2,35 +2,48 @@
  * Affichage du jeu : panneau de départ, vent, jauge, club, carte de score.
  */
 import { COURSES, courseById } from './courses.js';
-import { cardDiff } from './cards.js';
+import { cardDiff, cardRange } from './cards.js';
 import { formatDiff } from './round.js';
+import { WEATHER_LABELS } from './weather.js';
 import { SURFACES } from './ballSim.js';
 import { DEAD_ZONE, MAX_POWER, attackAngle, clubRange, launchParams, needleToError, spinLoss } from './shot.js';
 
 const $ = (id) => document.getElementById(id);
 const dayOf = (card) => (card.date ? new Date(card.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : 'Date inconnue');
 
+const RANGE_NAMES = { all: '18 trous', front: 'aller', back: 'retour' };
+
 /**
- * Une carte en deux tableaux, aller et retour. Une case vide = trou à jouer.
+ * Une carte en un tableau (9 trous) ou deux (aller et retour). Une case vide = trou à jouer.
  * @param pick si donné, { index, names } : les numéros deviennent des boutons
  */
-function cardTables({ scores, pars, lengths }, pick = null) {
+function cardTables({ scores, pars, lengths, start = 0 }, pick = null) {
     const half = (from, to, label) => {
         const cells = (list, fn) => list.slice(from, to).map((v, i) => fn(v, from + i)).join('');
         const sum = (list) => list.slice(from, to).reduce((s, v) => s + v, 0);
         const mark = (s, p) => (s === null ? '' : s < p ? 'under' : s > p ? 'over' : 'even');
-        const number = (i) => (pick ? `<button type="button" data-hole="${i}" ${i === pick.index ? 'aria-current="true"' : ''} aria-label="Jouer le trou ${i + 1}, ${pick.names[i]}">${i + 1}</button>` : i + 1);
+        const number = (i) => {
+            const hole = start + i;
+            return pick ? `<button type="button" data-hole="${hole}" ${hole === pick.index ? 'aria-current="true"' : ''} aria-label="Jouer le trou ${hole + 1}, ${pick.names[i]}">${hole + 1}</button>` : hole + 1;
+        };
         return `<table class="card"><thead><tr><th scope="row">Trou</th>${cells(pars, (_, i) => `<th scope="col">${number(i)}</th>`)}<th scope="col">${label}</th></tr></thead>
             <tbody><tr><th scope="row">Mètres</th>${cells(lengths, (v) => `<td>${v}</td>`)}<td>${sum(lengths)}</td></tr>
             <tr><th scope="row">Par</th>${cells(pars, (v) => `<td>${v}</td>`)}<td>${sum(pars)}</td></tr>
             <tr class="mine"><th scope="row">Score</th>${cells(scores, (s, i) => `<td class="${mark(s, pars[i])}"><span>${s ?? ''}</span></td>`)}<td>${sum(scores) || ''}</td></tr></tbody></table>`;
     };
+    if (scores.length === 9) return half(0, 9, start ? 'Retour' : 'Aller');
     return half(0, 9, 'Aller') + half(9, 18, 'Retour');
 }
 const metres = (v) => (v < 10 ? v.toFixed(1).replace('.', ',') : `${Math.round(v)}`);
 
 // Arc du swing, dans les unités du dessin : bas de l'arc au centre, extrémités relevées
 const ARC = { x: 300, y: 72, half: 280, radius: 1100 };
+/** Distance au drapeau : exacte en mode guidé ; en mode simple, à la dizaine au-delà de 30 m. */
+export function distanceText(distance, mode) {
+    if (mode === 'guided') return `${metres(distance)} m`;
+    return `${distance >= 30 ? Math.round(distance / 10) * 10 : Math.max(1, Math.round(distance))} m`;
+}
+
 /** Point de l'arc pour une aiguille de -1 à 1, décalé vers l'extérieur de `out`. */
 function onArc(needle, out = 0) {
     const angle = Math.asin(needle * ARC.half / ARC.radius);
@@ -88,8 +101,10 @@ export class Hud {
 
     setScore(round) {
         const { diff, played } = round.totals();
+        const { start, end } = round.playRange;
         $('hud-stroke').textContent = `Coup ${round.strokes + 1}`;
-        $('hud-total').textContent = played ? `Total ${formatDiff(diff)}` : 'Début de partie';
+        const total = played ? `Total ${formatDiff(diff)}` : '';
+        $('hud-total').textContent = end - start === 9 ? [`Trou ${round.index - start + 1} sur 9`, total].filter(Boolean).join(', ') : total || 'Début de partie';
     }
 
     /** Définit le mode d'affichage : 'simple' (arrondi) ou 'guided' (précis) */
@@ -98,14 +113,7 @@ export class Hud {
     }
 
     setSituation({ distance, climb, surface }) {
-        if (this.displayMode === 'guided') {
-            // Mode guidé : distance exacte
-            this.distance = `${metres(distance)} m`;
-        } else {
-            // Mode simple : distance arrondie à la dizaine
-            const roundedDistance = Math.round(distance / 10) * 10;
-            this.distance = `${roundedDistance} m`;
-        }
+        this.distance = distanceText(distance, this.displayMode);
         $('hud-distance').textContent = this.distance;
         const rounded = Math.round(climb);
         $('hud-drop').textContent = rounded === 0 ? 'à plat' : rounded > 0 ? `monte de ${rounded} m` : `descend de ${-rounded} m`;
@@ -120,13 +128,12 @@ export class Hud {
         $('hud-wind-arrow').setAttribute('transform', `rotate(${angle.toFixed(0)} 20 20)`);
         const a = ((angle % 360) + 360) % 360;
         const side = a < 45 || a >= 315 ? 'dans le dos' : a < 135 ? 'vers la droite' : a < 225 ? 'de face' : 'vers la gauche';
-        $('hud-wind-text').textContent = `${wind.speed} km/h ${side}`;
+        $('hud-wind-text').textContent = `${Math.round(wind.speed)} km/h ${side}`;
     }
 
-    /** Affiche un résumé de la météo actuelle */
-    setWeather(weather) {
-        if (!weather) return;
-        this.weather = weather;
+    /** Les conditions du trou, sous la distance. */
+    setWeather({ type, temp }, stimp) {
+        $('hud-weather').textContent = `${WEATHER_LABELS[type]}, ${temp} °C, stimp ${String(stimp).replace('.', ',')}`;
     }
 
     /** Au putting, les deux pentes remplacent le dénivelé et le vent, sans effet sur la balle. */
@@ -235,11 +242,13 @@ export class Hud {
     }
 
     showCard(round, onPick) {
-        const { holes, name } = round.course;
+        const { name } = round.course;
+        const { start, end } = round.playRange;
+        const holes = round.course.holes.slice(start, end);
         const all = round.totals();
         $('card-title').textContent = name;
         $('card-body').innerHTML = cardTables(
-            { scores: round.scores, pars: holes.map((h) => h.par), lengths: holes.map((h) => h.length) },
+            { scores: round.scores.slice(start, end), pars: holes.map((h) => h.par), lengths: holes.map((h) => h.length), start },
             { index: round.index, names: holes.map((h) => h.name) }
         );
         $('card-total').textContent = all.played ? `${all.strokes} coups en ${all.played} trou${all.played > 1 ? 's' : ''}, soit ${formatDiff(all.diff)}` : 'Aucun trou terminé pour le moment';
@@ -261,9 +270,11 @@ export class Hud {
         const dialog = $('dlg-cards');
         const render = (note = '') => {
             const list = cards.all();
-            const best = COURSES.map(({ id, name }) => ({ name, card: cards.best(id) })).filter(({ card }) => card)
-                .map(({ name, card }) => `${name} : ${formatDiff(cardDiff(card))}`);
-            $('cards-best').textContent = best.length ? `Record. ${best.join('. ')}.` : 'Aucune carte pour le moment. Elle s\'enregistre toute seule quand les dix-huit trous sont joués.';
+            const best = COURSES.flatMap(({ id, name }) => Object.entries(RANGE_NAMES)
+                .map(([range, label]) => ({ name, label, card: cards.best(id, range) })))
+                .filter(({ card }) => card)
+                .map(({ name, label, card }) => `${name}, ${label} : ${formatDiff(cardDiff(card))}`);
+            $('cards-best').textContent = best.length ? `Record. ${best.join('. ')}.` : 'Aucune carte pour le moment. Elle s\'enregistre toute seule quand la partie est finie.';
             $('cards-note').textContent = note;
             $('cards-export').disabled = !list.length;
             $('cards-list').replaceChildren(...list.map((card) => {
@@ -271,7 +282,7 @@ export class Hud {
                 const strokes = card.scores.reduce((s, v) => s + v, 0);
                 item.innerHTML = `<summary><strong></strong><span></span><b></b></summary><div class="card-scroll">${cardTables(card)}</div><button type="button" class="btn-plain">Supprimer cette carte</button>`;
                 item.querySelector('strong').textContent = courseById(card.course).name;
-                item.querySelector('span').textContent = dayOf(card);
+                item.querySelector('span').textContent = `${dayOf(card)}, ${RANGE_NAMES[cardRange(card)]}`;
                 item.querySelector('b').textContent = `${strokes} (${formatDiff(strokes - card.pars.reduce((s, v) => s + v, 0))})`;
                 const remove = item.querySelector('.btn-plain');
                 remove.onclick = () => {

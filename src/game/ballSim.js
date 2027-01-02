@@ -51,12 +51,14 @@ export const greenStimp = (field) =>
  * @param trees  [{x, z, y, trunkR, trunkH, crownY, crownR, crownH}] ou []
  */
 export class BallSim {
-    constructor(field, trees = [], rng = Math.random, stimpModifier = 0, stimpBase = null) {
+    constructor(field, trees = [], rng = Math.random, stimpModifier = 0, stimpBase = null, { temp = 20, wet = 0 } = {}) {
         this.field = field;
         this.trees = trees;
         this.rng = rng;
         this.stimpModifier = stimpModifier; // modificateur météo du stimp
         this.stimpBase = stimpBase; // stimp de base override (null = utilise celui du terrain)
+        this.temp = temp; // °C, pour la densité de l'air
+        this.wet = wet; // 0 = sec, 1 = détrempé
         this.pos = { x: 0, y: 0, z: 0 };
         this.vel = { x: 0, y: 0, z: 0 };
         this.state = 'rest'; // rest | flight | roll | holed | water | out
@@ -74,7 +76,7 @@ export class BallSim {
     /** Coup levé. aim en radians, 0 = vers -z, positif = vers la droite. wind = {speed km/h, heading rad}. */
     launch(params, aim, wind, weather = {}) {
         const windDir = wind ? (wind.heading - aim) * 180 / Math.PI : 0;
-        this.flight = PhysicsEngine.createFlight(params, { ...weather, windSpeed: wind ? wind.speed : 0, windDir });
+        this.flight = PhysicsEngine.createFlight(params, { ...weather, temp: this.temp, windSpeed: wind ? wind.speed : 0, windDir });
         this.aim = aim;
         this.#begin('flight');
         this.#syncFromFlight();
@@ -96,6 +98,21 @@ export class BallSim {
     }
 
     get stimp() { return this.#greenStimp(); }
+
+    /** Les conditions de jeu, pour qu'une prévision se fasse dans les mêmes. */
+    get conditions() { return { stimpModifier: this.stimpModifier, stimp: this.stimpBase, temp: this.temp, wet: this.wet }; }
+
+    /** Sol mouillé : la balle rebondit moins, laboure plus et roule moins (le green suit son stimp). */
+    #ground(surface) {
+        const s = SURFACES[surface];
+        if (!this.wet || surface === 'bunker' || surface === 'water') return s;
+        return {
+            ...s,
+            bounce: s.bounce * (1 - 0.25 * this.wet),
+            plough: s.plough + 0.12 * this.wet,
+            roll: s.roll * (surface === 'green' ? 1 : 1 + 0.4 * this.wet)
+        };
+    }
 
     /** Résistance au roulement du green selon son stimp (mu ≈ 1.3 / stimp). */
     #greenRoll() { return SURFACES.green.roll * 10 / this.#greenStimp(); }
@@ -192,7 +209,7 @@ export class BallSim {
 
     #bounce(ground, surface) {
         const { field, pos, vel } = this;
-        const s = SURFACES[surface];
+        const s = this.#ground(surface);
         pos.y = ground;
         if (this.carry === null) this.carry = this.#travelled();
 
@@ -267,7 +284,7 @@ export class BallSim {
 
         const g = field.gradientAt(pos.x, pos.z);
         const speed = Math.hypot(vel.x, vel.z);
-        let { roll } = SURFACES[surface];
+        let { roll } = this.#ground(surface);
         // Sur la surface green, la friction suit le stimp du trou (Sawgrass, Augusta)
         if (surface === 'green') roll = this.#greenRoll();
         // Sur la paroi d'un bunker, le sable s'éboule : la balle redescend au fond

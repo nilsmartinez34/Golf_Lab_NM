@@ -28,7 +28,8 @@ export const QUALITY = Object.freeze({
         waterStep: 2,
         domeWidth: 40,
         domeHeight: 20,
-        particles: 160
+        particles: 160,
+        raindrops: 2600
     }),
     lite: Object.freeze({
         name: 'lite',
@@ -59,7 +60,8 @@ export const QUALITY = Object.freeze({
         waterStep: 3,
         domeWidth: 24,
         domeHeight: 12,
-        particles: 80
+        particles: 80,
+        raindrops: 1100
     })
 });
 

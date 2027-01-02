@@ -1,14 +1,9 @@
 /**
- * Système météorologique pour Golf Lab.
- * Gère les conditions météo qui évoluent pendant une partie :
- * - Beau temps, vent, pluie, soleil levant/couchant
- * - Vent avec vitesse et direction variables
- * - Stimp des greens affecté par la météo
- * - Conditions visuelles (ciel, lumière)
+ * Météo d'une partie. Tout se déduit du type choisi, de la graine et du rang du trou :
+ * un trou rejoué ou rechargé retrouve donc les mêmes conditions. Sans affichage.
  */
 import { makeRng } from './noise.js';
 
-/** Types de conditions météo */
 export const WEATHER_TYPES = {
     SUNNY: 'sunny',
     CLOUDY: 'cloudy',
@@ -18,246 +13,62 @@ export const WEATHER_TYPES = {
     SUNSET: 'sunset'
 };
 
-/** Labels affichés */
 export const WEATHER_LABELS = {
-    [WEATHER_TYPES.SUNNY]: 'Beau temps',
-    [WEATHER_TYPES.CLOUDY]: 'Nuageux',
-    [WEATHER_TYPES.WINDY]: 'Venté',
-    [WEATHER_TYPES.RAINY]: 'Pluie',
-    [WEATHER_TYPES.SUNRISE]: 'Soleil levant',
-    [WEATHER_TYPES.SUNSET]: 'Soleil couchant'
+    sunny: 'Beau temps',
+    cloudy: 'Nuageux',
+    windy: 'Venté',
+    rainy: 'Pluie',
+    sunrise: 'Soleil levant',
+    sunset: 'Soleil couchant'
 };
 
-/** Configurations de base pour chaque type de météo */
-const WEATHER_PRESETS = {
-    [WEATHER_TYPES.SUNNY]: {
-        windSpeed: [5, 15],      // km/h
-        windVariation: 0.3,
-        clouds: 0.2,
-        sunElevation: 50,
-        stimpModifier: 0,
-        rain: 0,
-        visibility: 1
-    },
-    [WEATHER_TYPES.CLOUDY]: {
-        windSpeed: [8, 20],
-        windVariation: 0.4,
-        clouds: 0.7,
-        sunElevation: 40,
-        stimpModifier: -0.5,
-        rain: 0,
-        visibility: 0.9
-    },
-    [WEATHER_TYPES.WINDY]: {
-        windSpeed: [20, 35],
-        windVariation: 0.6,
-        clouds: 0.4,
-        sunElevation: 45,
-        stimpModifier: -1,
-        rain: 0,
-        visibility: 0.95
-    },
-    [WEATHER_TYPES.RAINY]: {
-        windSpeed: [10, 25],
-        windVariation: 0.5,
-        clouds: 0.9,
-        sunElevation: 30,
-        stimpModifier: -2,
-        rain: 0.8,
-        visibility: 0.6
-    },
-    [WEATHER_TYPES.SUNRISE]: {
-        windSpeed: [3, 10],
-        windVariation: 0.2,
-        clouds: 0.3,
-        sunElevation: 15,
-        stimpModifier: 0.5,
-        rain: 0,
-        visibility: 0.85
-    },
-    [WEATHER_TYPES.SUNSET]: {
-        windSpeed: [5, 12],
-        windVariation: 0.3,
-        clouds: 0.4,
-        sunElevation: 10,
-        stimpModifier: 0,
-        rain: 0,
-        visibility: 0.8
-    }
+/** wind : km/h ; temp : °C ; stimp : effet sur la vitesse des greens ; wet : sol mouillé, de 0 à 1. */
+const PRESETS = {
+    sunny: { wind: [5, 15], temp: [20, 28], stimp: 0, wet: 0, next: ['cloudy', 'windy', 'sunset'] },
+    cloudy: { wind: [8, 20], temp: [13, 20], stimp: -0.5, wet: 0, next: ['sunny', 'rainy', 'windy'] },
+    windy: { wind: [20, 35], temp: [11, 19], stimp: -1, wet: 0, next: ['cloudy', 'sunny', 'rainy'] },
+    rainy: { wind: [10, 25], temp: [6, 13], stimp: -2, wet: 1, next: ['cloudy', 'windy'] },
+    sunrise: { wind: [3, 10], temp: [6, 12], stimp: 0.5, wet: 0, next: ['sunny', 'cloudy'] },
+    sunset: { wind: [5, 12], temp: [15, 22], stimp: 0, wet: 0, next: ['cloudy', 'sunny'] }
 };
 
-/** Directions du vent (en radians, 0 = nord/-z) */
-export const WIND_DIRECTIONS = {
-    N: 0,
-    NE: Math.PI / 4,
-    E: Math.PI / 2,
-    SE: 3 * Math.PI / 4,
-    S: Math.PI,
-    SW: 5 * Math.PI / 4,
-    W: 3 * Math.PI / 2,
-    NW: 7 * Math.PI / 4
-};
+const CHANGE = 0.1; // chance de changer de temps à chaque trou
+const between = (rng, [low, high]) => low + rng() * (high - low);
 
-export class Weather {
-    constructor(config = {}) {
-        this.config = {
-            ...config,
-            type: config.type || WEATHER_TYPES.SUNNY,
-            evolution: config.evolution !== false, // évolue pendant la partie
-            seed: config.seed || Date.now()
-        };
-        this.rng = makeRng(this.config.seed);
-        this.current = this.#createInitial();
-        this.holeCount = 0;
-    }
-
-    #createInitial() {
-        const preset = WEATHER_PRESETS[this.config.type] || WEATHER_PRESETS[WEATHER_TYPES.SUNNY];
-        const [minWind, maxWind] = preset.windSpeed;
-        const windSpeed = minWind + this.rng() * (maxWind - minWind);
-        const windHeading = this.rng() * Math.PI * 2;
-        
-        return {
-            type: this.config.type,
-            wind: {
-                speed: windSpeed,
-                heading: windHeading,
-                gust: 0
-            },
-            clouds: preset.clouds,
-            sunElevation: preset.sunElevation,
-            stimpModifier: preset.stimpModifier,
-            rain: preset.rain,
-            visibility: preset.visibility,
-            temperature: 20 + this.rng() * 10 - 5 // 15-30°C
-        };
-    }
-
-    /** Avance la météo d'un trou (évolution progressive) */
-    nextHole() {
-        this.holeCount++;
-        if (!this.config.evolution) return this.current;
-        
-        const preset = WEATHER_PRESETS[this.current.type];
-        const evolutionRate = 0.15; // 15% de changement par trou
-        
-        // Variation du vent
-        const windDrift = (this.rng() - 0.5) * evolutionRate * 2;
-        this.current.wind.speed = Math.max(0, 
-            this.current.wind.speed + windDrift * preset.windSpeed[1] * 0.3
-        );
-        this.current.wind.heading += (this.rng() - 0.5) * evolutionRate * Math.PI;
-        
-        // Variation des nuages
-        this.current.clouds = Math.max(0, Math.min(1, 
-            this.current.clouds + (this.rng() - 0.5) * evolutionRate
-        ));
-        
-        // Parfois, changement de type de météo
-        if (this.rng() < 0.1) { // 10% de chance par trou
-            this.current.type = this.#evolveType();
-            const newPreset = WEATHER_PRESETS[this.current.type];
-            this.current.stimpModifier = newPreset.stimpModifier;
-            this.current.rain = newPreset.rain;
-        }
-        
-        return this.current;
-    }
-
-    #evolveType() {
-        const types = Object.values(WEATHER_TYPES);
-        const current = this.current.type;
-        // Probabilités de transition
-        const transitions = {
-            [WEATHER_TYPES.SUNNY]: [WEATHER_TYPES.CLOUDY, WEATHER_TYPES.WINDY, WEATHER_TYPES.SUNSET],
-            [WEATHER_TYPES.CLOUDY]: [WEATHER_TYPES.SUNNY, WEATHER_TYPES.RAINY, WEATHER_TYPES.WINDY],
-            [WEATHER_TYPES.WINDY]: [WEATHER_TYPES.CLOUDY, WEATHER_TYPES.SUNNY, WEATHER_TYPES.RAINY],
-            [WEATHER_TYPES.RAINY]: [WEATHER_TYPES.CLOUDY, WEATHER_TYPES.WINDY],
-            [WEATHER_TYPES.SUNRISE]: [WEATHER_TYPES.SUNNY, WEATHER_TYPES.CLOUDY],
-            [WEATHER_TYPES.SUNSET]: [WEATHER_TYPES.CLOUDY, WEATHER_TYPES.SUNNY]
-        };
-        const options = transitions[current] || types;
-        return options[Math.floor(this.rng() * options.length)];
-    }
-
-    /** Vent actuel au format attendu par BallSim */
-    getWind() {
-        return {
-            speed: this.current.wind.speed,
-            heading: this.current.wind.heading
-        };
-    }
-
-    /** Stimp effectif du green (de base + modificateur météo) */
-    getStimp(baseStimp = null) {
-        const base = baseStimp ?? this.config.stimpBase ?? 10;
-        return Math.max(6, Math.min(16, base + this.current.stimpModifier));
-    }
-
-    /** Paramètres météo pour le moteur physique */
-    getPhysicsParams() {
-        return {
-            windSpeed: this.current.wind.speed,
-            windDir: this.current.wind.heading,
-            temperature: this.current.temperature,
-            rain: this.current.rain,
-            visibility: this.current.visibility
-        };
-    }
-
-    /** Paramètres pour l'affichage du ciel */
-    getSkyParams() {
-        const preset = WEATHER_PRESETS[this.current.type];
-        return {
-            type: this.current.type,
-            clouds: this.current.clouds,
-            sunElevation: this.current.sunElevation,
-            visibility: this.current.visibility,
-            rain: this.current.rain
-        };
-    }
-
-    /** Label lisible de la météo actuelle */
-    get label() {
-        return WEATHER_LABELS[this.current.type] || this.current.type;
-    }
-
-    /** Résumé textuel */
-    get summary() {
-        const windDir = this.#windDirectionLabel(this.current.wind.heading);
-        return `${this.label} — Vent ${Math.round(this.current.wind.speed)} km/h ${windDir}, Stimp ${this.getStimp()}`;
-    }
-
-    #windDirectionLabel(heading) {
-        const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
-        const index = Math.round(heading / (Math.PI / 4)) % 8;
-        return dirs[index];
-    }
-
-    /** Réinitialise avec une nouvelle graine */
-    reset(seed) {
-        this.config.seed = seed || Date.now();
-        this.rng = makeRng(this.config.seed);
-        this.current = this.#createInitial();
-        this.holeCount = 0;
-    }
-}
-
-/** Crée une configuration météo par défaut */
-export function defaultWeatherConfig() {
+function conditionsOf(type, rng) {
+    const preset = PRESETS[type];
     return {
-        type: WEATHER_TYPES.SUNNY,
-        evolution: true,
-        seed: Date.now()
+        type,
+        windSpeed: between(rng, preset.wind),
+        windHeading: rng() * Math.PI * 2,
+        temp: between(rng, preset.temp),
+        stimpModifier: preset.stimp,
+        wet: preset.wet
     };
 }
 
-/** Présets de configuration rapide */
-export const WEATHER_PRESETS_QUICK = {
-    calm: { type: WEATHER_TYPES.SUNNY, evolution: false },
-    breezy: { type: WEATHER_TYPES.WINDY, evolution: true },
-    rainy: { type: WEATHER_TYPES.RAINY, evolution: true },
-    sunrise: { type: WEATHER_TYPES.SUNRISE, evolution: false },
-    sunset: { type: WEATHER_TYPES.SUNSET, evolution: false },
-    dynamic: { type: WEATHER_TYPES.SUNNY, evolution: true }
-};
+export class Weather {
+    constructor({ type, evolution = true, seed = 1 } = {}) {
+        this.type = Object.hasOwn(PRESETS, type) ? type : WEATHER_TYPES.SUNNY;
+        this.evolution = evolution !== false;
+        this.seed = seed;
+    }
+
+    /** Conditions du trou de rang `rank` (0 = premier trou joué). Vent et température arrondis. */
+    at(rank) {
+        const rng = makeRng(this.seed);
+        let state = conditionsOf(this.type, rng);
+        for (let i = 0; this.evolution && i < rank; i++) {
+            if (rng() < CHANGE) {
+                const { next } = PRESETS[state.type];
+                state = conditionsOf(next[Math.floor(rng() * next.length)], rng);
+                continue;
+            }
+            const [low, high] = PRESETS[state.type].wind;
+            state.windSpeed = Math.min(high * 1.2, Math.max(low * 0.7, state.windSpeed + (rng() - 0.5) * high * 0.2));
+            state.windHeading += (rng() - 0.5) * 0.5;
+        }
+        const { windSpeed, windHeading, temp, ...rest } = state;
+        return { ...rest, temp: Math.round(temp), wind: { speed: Math.round(windSpeed), heading: windHeading } };
+    }
+}

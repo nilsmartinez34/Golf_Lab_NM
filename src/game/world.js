@@ -12,6 +12,7 @@ import { Ball, Flag, LandingRing, SlopeGrid, Trail, makeMarkers } from './props.
 import { ParticlePool } from './particles.js';
 import { PostFX } from './postfx.js';
 import { detectQuality } from './quality.js';
+import { Rain } from './rain.js';
 
 const EXPOSURE = 1;
 
@@ -83,9 +84,10 @@ export class World {
         this.resize();
     }
 
-    loadHole(hole, wind) {
+    loadHole(hole, wind, weather = 'sunny') {
         this.#clearHole();
         this.wind = wind;
+        this.weather = weather;
         try {
             const field = new HoleField(hole);
             const trees = plantTrees(field);
@@ -93,8 +95,9 @@ export class World {
             this.field = field;
             this.trees = trees;
 
-            this.scene.environment = this.sky.paint(field.seed);
-            this.scene.fog = new THREE.FogExp2(new THREE.Color(), 0.00115);
+            this.scene.environment = this.sky.paint(field.seed, weather);
+            this.ambient.intensity = this.sky.mood.ambient;
+            this.scene.fog = new THREE.FogExp2(new THREE.Color(), 0.00115 * this.sky.mood.haze);
             this.scene.fog.color.copy(this.sky.horizon);
 
             this.terrain = new Terrain(field, this.shade);
@@ -102,10 +105,12 @@ export class World {
             this.vegetation = new Vegetation(field, trees, this.renderer, this.sky, wind, this.shade, this.quality);
             this.flag = new Flag(field, wind);
             this.markers = makeMarkers(field);
+            this.rain = weather === 'rainy' ? new Rain(this.quality.raindrops, wind) : null;
             this.slopes = new SlopeGrid(field);
             this.holeGroup = new THREE.Group();
             this.holeGroup.add(this.terrain.group, this.water.group, this.vegetation.group,
                 this.flag.group, this.markers, this.slopes.mesh, this.particles.mesh);
+            if (this.rain) this.holeGroup.add(this.rain.mesh);
             this.particles.resize((this.canvas.clientHeight || window.innerHeight) * this.ratio);
             this.scene.add(this.holeGroup);
             this.sun.color.copy(this.sky.sunColor);
@@ -122,7 +127,7 @@ export class World {
 
     #clearHole() {
         if (this.holeGroup) this.scene.remove(this.holeGroup);
-        for (const part of [this.terrain, this.water, this.vegetation, this.flag, this.slopes, this.particles]) part?.dispose();
+        for (const part of [this.terrain, this.water, this.vegetation, this.flag, this.slopes, this.particles, this.rain]) part?.dispose();
         this.markers?.children.forEach((m) => {
             m.dispose?.();
             m.geometry.dispose();
@@ -131,6 +136,7 @@ export class World {
         this.trail.clear();
         this.preview.clear();
         this.ring.mesh.visible = false;
+        this.rain = null;
         this.holeGroup = null;
         this.field = null;
     }
@@ -166,7 +172,7 @@ export class World {
             return;
         }
         try {
-            this.scene.environment = this.sky.paint(this.field.seed);
+            this.scene.environment = this.sky.paint(this.field.seed, this.weather);
             this.vegetation.restoreContext(this.renderer, this.sky);
             this.shade.bake(this.field, this.sky.sunDir, this.vegetation.casters, this.terrain.group);
             if (this.water) this.water.reflectionPrimed = false;
@@ -191,6 +197,7 @@ export class World {
         this.slopes.update(this.time);
         this.flag.update(this.time, this.camera);
         this.particles.update(dt);
+        this.rain?.update(this.time, this.camera);
         this.postfx.render(this.scene, this.camera, this.sky.sunDir, this.sky.sunColor, this.time);
         this.#sampleStats(dt);
     }

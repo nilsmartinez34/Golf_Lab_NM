@@ -14,7 +14,8 @@ import { StrikeBall } from './strikeBall.js';
 import { StanceSlider } from './stance.js';
 import { Sound } from './audio.js';
 import { CLUBS, defaultAim, needleToError, powerToPin, previewShot, puttScale, readPutt, spinLoss, strike, suggest } from './shot.js';
-import { Weather, WEATHER_TYPES, defaultWeatherConfig } from './weather.js';
+import { Weather, WEATHER_LABELS } from './weather.js';
+import { RANGES, drawConditions, loadSettings, saveSettings } from './settings.js';
 
 const GIMME = 3; // mètres
 const COURSE_KEY = 'golf_lab_nm_course'; // dernier parcours choisi
@@ -27,12 +28,13 @@ const nextPaint = () => new Promise((done) => {
 });
 
 export class Game {
-    constructor(canvas, weatherConfig = null) {
+    constructor(canvas) {
         this.world = new World(canvas);
         this.rig = new CameraRig(this.world.camera);
         this.round = new Round(courseById(this.#lastCourse()));
-        this.weather = new Weather(weatherConfig || this.#loadWeatherConfig());
+        this.settings = loadSettings();
         this.hud = new Hud();
+        this.hud.setDisplayMode(this.settings.display);
         this.sound = new Sound();
         this.minimap = new Minimap($('minimap'));
         this.phase = 'attract'; // attract | intro | ready | moving | done
@@ -63,53 +65,6 @@ export class Game {
             return localStorage.getItem(COURSE_KEY);
         } catch {
             return null; // stockage indisponible : premier parcours
-        }
-    }
-
-    #loadWeatherConfig() {
-        try {
-            const saved = localStorage.getItem('golf_lab_weather');
-            if (saved) return JSON.parse(saved);
-        } catch {
-            // stockage indisponible
-        }
-        return defaultWeatherConfig();
-    }
-
-    setWeatherConfig(config) {
-        this.weather = new Weather(config);
-        try {
-            localStorage.setItem('golf_lab_weather', JSON.stringify(config));
-        } catch {
-            // stockage indisponible
-        }
-    }
-
-    /** Mode normal : météo totalement aléatoire à chaque partie */
-    setRandomWeather() {
-        const types = Object.values(WEATHER_TYPES);
-        const randomType = types[Math.floor(Math.random() * types.length)];
-        this.weather = new Weather({
-            type: randomType,
-            evolution: true,
-            seed: Date.now()
-        });
-    }
-
-    /** Définit le stimp de base des greens */
-    setStimpBase(stimp) {
-        this.stimpBase = stimp;
-        // Applique le stimp de base à la météo
-        if (this.weather) {
-            this.weather.config.stimpBase = stimp;
-        }
-    }
-
-    /** Définit le mode d'affichage : 'simple' ou 'guided' */
-    setDisplayMode(mode) {
-        this.displayMode = mode;
-        if (this.hud) {
-            this.hud.setDisplayMode(mode);
         }
     }
 
@@ -156,57 +111,59 @@ export class Game {
         this.input.cancel();
     }
 
-    newRound() {
-        this.round.reset();
-        this.round.save();
+    /** Nouvelle partie avec les réglages choisis. */
+    newRound(settings) {
+        this.settings = settings;
+        saveSettings(settings);
+        this.hud.setDisplayMode(settings.display);
+        this.round.start(RANGES[settings.length], drawConditions(settings));
+    }
+
+    /** Conditions de la partie en cours ; tirées si elle n'en a pas encore. */
+    #conditions() {
+        if (!this.round.conditions) {
+            this.round.conditions = drawConditions(this.settings);
+            this.round.save();
+        }
+        return this.round.conditions;
+    }
+
+    /** Ce qui, en changeant, oblige à préparer le trou à nouveau. */
+    #holeKey() {
+        const { course, index, playRange } = this.round;
+        return `${course.id}:${index}:${playRange.start}:${JSON.stringify(this.#conditions())}`;
     }
 
     /** Une seule préparation à la fois, même si l'on clique pendant celle de l'accueil. */
     async #ensureHole() {
-        while (this.loaded !== this.round.hole) {
-            if (this.loading) {
-                await this.loading;
-            } else {
-                this.loading = this.#loadHole()
-                    .then(() => { this.loading = null; })
-                    .catch((error) => {
-                        this.loading = null;
-                        console.error('[GolfLab] Erreur dans #ensureHole:', error);
-                        throw error; // Propage l'erreur pour arrêter la boucle
-                    });
-                await this.loading;
-            }
+        while (this.loadedKey !== this.#holeKey()) {
+            this.loading ??= this.#loadHole().finally(() => { this.loading = null; });
+            await this.loading;
         }
     }
 
     async #loadHole() {
-        const { hole } = this.round;
-        if (this.intent === 'play') this.hud.loading(`Trou ${hole.n}, ${hole.name}`);
+        if (this.intent === 'play') this.hud.loading(`Trou ${this.round.hole.n}, ${this.round.hole.name}`);
         await nextPaint();
-        
-        try {
-            // Avance la météo d'un trou et récupère le vent
-            this.weather.nextHole();
-            const wind = this.weather.getWind();
-            
-            this.field = this.world.loadHole(hole, wind);
-            this.wind = wind;
-            const stimpModifier = this.weather.current.stimpModifier;
-            const stimpBase = this.weather.config.stimpBase ?? this.stimpBase ?? null;
-            this.sim = new BallSim(this.field, this.world.trees, Math.random, stimpModifier, stimpBase);
-            this.sim.place(0, 0);
-            this.rig.setField(this.field);
-            this.minimap.setField(this.field, this.world.trees);
-            this.world.vegetation.setFocus(0, 0);
-            this.hud.loading(null);
-            
-            // Met à jour l'affichage météo
-            if (this.hud.setWeather) this.hud.setWeather(this.weather);
-            this.loaded = hole;
-        } catch (error) {
-            console.error('[GolfLab] Erreur dans #loadHole:', error);
-            throw error;
-        }
+
+        const { hole, index, playRange } = this.round;
+        const key = this.#holeKey();
+        const conditions = this.#conditions();
+        const weather = new Weather(conditions);
+        const rank = index - playRange.start;
+        const now = weather.at(rank);
+        this.change = rank > 0 && weather.at(rank - 1).type !== now.type ? `Le temps change : ${WEATHER_LABELS[now.type].toLowerCase()}.` : '';
+
+        this.field = this.world.loadHole(hole, now.wind, now.type);
+        this.wind = now.wind;
+        this.sim = new BallSim(this.field, this.world.trees, Math.random, now.stimpModifier, conditions.stimp, now);
+        this.sim.place(0, 0);
+        this.rig.setField(this.field);
+        this.minimap.setField(this.field, this.world.trees);
+        this.world.vegetation.setFocus(0, 0);
+        this.hud.setWeather(now, this.sim.stimp);
+        this.hud.loading(null);
+        this.loadedKey = key;
     }
 
     #teeOff() {
@@ -220,7 +177,7 @@ export class Game {
         this.#setAimAids(false);
         this.hud.setPlaying(false, false);
         this.rig.startFlyover();
-        this.hud.say(this.round.hole.advice, 6);
+        this.hud.say([this.change, this.round.hole.advice].filter(Boolean).join(' '), 6);
     }
 
     async #goTo(index) {
@@ -307,7 +264,7 @@ export class Game {
         const { field, sim, shot, world } = this;
         if (this.stale) {
             this.stale = false;
-            this.mark = powerToPin(field, sim.pos, shot);
+            this.mark = powerToPin(field, sim.pos, shot, sim.conditions);
             shot.power = this.mark ?? 1; // la prévision montre le fanion jaune
         }
         this.hud.setWind(this.wind, shot.aim);
@@ -323,7 +280,7 @@ export class Game {
             world.ring.mesh.visible = false;
             this.landing = points.at(-1);
         } else {
-            const { points, landing } = previewShot(field, sim.pos, shot);
+            const { points, landing } = previewShot(field, sim.pos, shot, false, sim.conditions);
             this.hud.setStrike(shot);
             world.preview.setPoints(points);
             world.ring.place(field, landing.x, landing.z, world.camera);
@@ -471,6 +428,15 @@ export class Game {
 
     // --- Commandes ---
 
+    #setDisplay(mode) {
+        this.settings.display = mode;
+        saveSettings(this.settings);
+        this.hud.setDisplayMode(mode);
+        if (this.phase !== 'ready') return;
+        this.hud.setSituation({ distance: this.#pinDistance(), climb: this.field.pin.y - this.sim.pos.y, surface: this.shot.surface });
+        this.hud.setPutt(this.putting ? readPutt(this.field, this.sim.pos, this.sim.stimp) : null);
+    }
+
     #ballOnScreen() {
         const { pos } = this.sim;
         const p = this.projected.set(pos.x, pos.y, pos.z).project(this.world.camera);
@@ -492,6 +458,14 @@ export class Game {
         $('btn-gimme').onclick = () => this.#gimme();
         document.querySelectorAll('[data-view]').forEach((b) => { b.onclick = () => this.#setView(b.dataset.view); });
         $('btn-help').onclick = () => this.hud.showHelp();
+        const display = $('btn-display');
+        const showDisplay = () => { display.textContent = this.settings.display === 'guided' ? 'Affichage guidé' : 'Affichage simple'; };
+        display.onclick = () => {
+            this.#setDisplay(this.settings.display === 'guided' ? 'simple' : 'guided');
+            showDisplay();
+        };
+        $('menu-options').addEventListener('toggle', showDisplay);
+        showDisplay();
         $('btn-card').onclick = () => { if (!this.input.active) this.hud.showCard(this.round, (i) => this.#goTo(i)); };
         const sound = $('btn-sound');
         const showSound = () => {
