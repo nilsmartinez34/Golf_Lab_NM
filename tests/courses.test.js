@@ -43,7 +43,7 @@ for (const course of COURSES.filter(({ id }) => !only || id === only)) {
         if (course.id === 'sawgrass' || course.id === 'augusta') {
             test('les greens ont la vitesse du parcours', () => {
                 const stimp = course.id === 'sawgrass' ? 13 : 14;
-                expect(holes.every((hole) => hole.green.stimp === stimp)).toBe(true);
+                expect(holes.every((hole) => hole.greenMatrix.playability.stimp === stimp)).toBe(true);
             });
         }
         for (const hole of holes) {

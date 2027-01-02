@@ -55,7 +55,7 @@ export class HoleField {
         
         // Green : utilise la matrice si disponible, sinon format legacy
         const legacyGreen = hole.green || {};
-        const greenHeading = end.heading + (legacyGreen.turn ?? 0) * Math.PI / 180;
+        const greenHeading = end.heading + (hole.greenMatrix?.turn ?? legacyGreen.turn ?? 0) * Math.PI / 180;
         if (hole.greenMatrix) {
             this.greenMatrix = new GreenMatrix(hole.greenMatrix, end, greenHeading, rng);
             this.green = this.greenMatrix; // compatibilité

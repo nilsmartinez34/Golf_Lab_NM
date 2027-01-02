@@ -8,7 +8,13 @@
  */
 import { clamp, smoothstep } from '../noise.js';
 
-/** Formes prédéfinies de greens : retournent une fonction radius(angle) */
+/** Écart entre deux angles, ramené entre -π et π. */
+const angleBetween = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+
+/**
+ * Formes prédéfinies de greens : retournent une fonction radius(angle).
+ * Angle 0 = droite, π/2 = devant (côté joueur, +z), π = gauche, -π/2 = fond.
+ */
 export const GREEN_SHAPES = {
     /** Ellipse classique : w = largeur, d = profondeur */
     ellipse: (w, d) => {
@@ -21,14 +27,14 @@ export const GREEN_SHAPES = {
         };
     },
 
-    /** Green en haricot : encoche sur un côté */
+    /** Green en haricot : encoche à gauche, tournée de `rotation` degrés (-90 : devant, 180 : à droite) */
     kidney: (w, d, indent = 0.3, rotation = 0) => {
         const base = GREEN_SHAPES.ellipse(w, d);
         const rot = rotation * Math.PI / 180;
         return (angle) => {
             const a = angle - rot;
             // Encoche gaussienne centrée à angle = π (gauche)
-            const notch = 1 - indent * Math.exp(-Math.pow((a - Math.PI) / 0.6, 2));
+            const notch = 1 - indent * Math.exp(-Math.pow(angleBetween(a, Math.PI) / 0.6, 2));
             return base(a) * notch;
         };
     },
@@ -37,10 +43,8 @@ export const GREEN_SHAPES = {
     pear: (w, d, narrowEnd = 'front') => {
         const base = GREEN_SHAPES.ellipse(w, d);
         return (angle) => {
-            // angle 0 = droite, π/2 = fond (vers le joueur = -z), π = gauche, 3π/2 = avant
-            // On veut affiner vers l'avant (3π/2) ou l'arrière (π/2)
-            const target = narrowEnd === 'front' ? 3 * Math.PI / 2 : Math.PI / 2;
-            const diff = Math.abs(angle - target);
+            const target = narrowEnd === 'front' ? Math.PI / 2 : -Math.PI / 2;
+            const diff = Math.abs(angleBetween(angle, target));
             const taper = 1 - 0.35 * Math.exp(-Math.pow(diff / 0.8, 2));
             return base(angle) * taper;
         };
@@ -53,7 +57,8 @@ export const GREEN_SHAPES = {
             // Fallback ellipse si contour vide
             return GREEN_SHAPES.ellipse(30, 27);
         }
-        const sorted = [...contour].sort((a, b) => a.angle - b.angle);
+        // Les contours s'écrivent en degrés
+        const sorted = contour.map(({ angle, radius }) => ({ angle: angle * Math.PI / 180, radius })).sort((a, b) => a.angle - b.angle);
         return (angle) => {
             // Normaliser l'angle entre 0 et 2π
             let a = angle % (2 * Math.PI);
@@ -82,7 +87,7 @@ export const GREEN_SHAPES = {
 /** Applique une pente directionnelle */
 function applySlope(x, z, slope) {
     const { amount, direction } = slope;
-    const rad = amount * Math.PI / 180 / 100; // conversion % en pente
+    const grade = amount / 100; // 2 % : 2 cm par mètre
     const dirs = {
         front: { x: 0, z: 1 },      // vers le joueur (+z local)
         back: { x: 0, z: -1 },       // opposé au joueur
@@ -94,7 +99,7 @@ function applySlope(x, z, slope) {
         back_right: { x: 0.707, z: -0.707 }
     };
     const d = dirs[direction] || dirs.front;
-    return (x * d.x + z * d.z) * rad;
+    return (x * d.x + z * d.z) * grade;
 }
 
 /** Masque de zone pour les plateaux */
@@ -106,6 +111,7 @@ function zoneMask(x, z, zone, greenW, greenD) {
     switch (zone) {
         case 'front': return smoothstep(0.2, 0.8, nz);      // côté joueur
         case 'back': return smoothstep(-0.2, -0.8, nz);     // côté opposé
+        case 'rear': return smoothstep(0.5, 0.2, nz);       // tout sauf le tiers avant
         case 'left': return smoothstep(0.2, 0.8, -nx);
         case 'right': return smoothstep(0.2, 0.8, nx);
         case 'middle': return 1 - Math.max(Math.abs(nx), Math.abs(nz));

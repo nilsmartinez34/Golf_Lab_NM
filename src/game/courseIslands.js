@@ -25,7 +25,7 @@ export const HOLES = [
         greenMatrix: {
             shape: { type: 'ellipse', params: { w: 29, d: 26 } },
             elevation: {
-                slope: { amount: 2.4, direction: 'front' },
+                slope: { amount: 1.3, direction: 'front' },
                 tiers: [
                     { zone: 'front', height: 0 },
                     { zone: 'back', height: 0.3 }
@@ -47,7 +47,7 @@ export const HOLES = [
         greenMatrix: {
             shape: { type: 'kidney', params: { w: 27, d: 23, indent: 0.3, rotation: 10 } },
             elevation: {
-                slope: { amount: 2, direction: 'front' },
+                slope: { amount: 1.1, direction: 'front' },
                 features: [
                     { type: 'hollow', at: { x: -3, z: 2 }, depth: 0.2, radius: 3 }
                 ]
@@ -68,7 +68,7 @@ export const HOLES = [
         greenMatrix: {
             shape: { type: 'pear', params: { w: 30, d: 25, narrowEnd: 'front' } },
             elevation: {
-                slope: { amount: 2.6, direction: 'front' },
+                slope: { amount: 1.4, direction: 'front' },
                 tiers: [
                     { zone: 'front', height: 0 },
                     { zone: 'back', height: 0.35 }
@@ -105,7 +105,7 @@ export const HOLES = [
                 ]
             },
             elevation: {
-                slope: { amount: 2.2, direction: 'front' },
+                slope: { amount: 1.2, direction: 'front' },
                 features: [
                     { type: 'bump', at: { x: -5, z: -4 }, height: 0.3, radius: 3.5 },
                     { type: 'hollow', at: { x: 6, z: 3 }, depth: 0.2, radius: 3 }
@@ -127,7 +127,7 @@ export const HOLES = [
         greenMatrix: {
             shape: { type: 'kidney', params: { w: 26, d: 29, indent: 0.35, rotation: -25 } },
             elevation: {
-                slope: { amount: 2.8, direction: 'left' },
+                slope: { amount: 1.5, direction: 'left' },
                 tiers: [
                     { zone: 'front', height: 0 },
                     { zone: 'middle', height: 0.25 },
@@ -136,7 +136,7 @@ export const HOLES = [
             },
             playability: { stimp: 10 }
         },
-        pin: [-4, -4],
+        pin: [-4, -3],
         bunkers: [[168, 23, 15, 40], [214, 28, 18, 34], [250, 27, 15, 34], [238, -19, 9, 9], [376, 19, 10, 16], [394, -17, 9, 10]],
         advice: "Plus vous mordez sur la lagune, plus le second coup raccourcit. À droite, trois griffes de sable attendent."
     },
@@ -147,7 +147,7 @@ export const HOLES = [
         greenMatrix: {
             shape: { type: 'pear', params: { w: 24, d: 30, narrowEnd: 'middle' } },
             elevation: {
-                slope: { amount: 2.6, direction: 'front' },
+                slope: { amount: 1.4, direction: 'front' },
                 tiers: [
                     { zone: 'front', height: 0 },
                     { zone: 'back', height: 0.4 }
@@ -173,7 +173,7 @@ export const HOLES = [
         greenMatrix: {
             shape: { type: 'ellipse', params: { w: 34, d: 22 } },
             elevation: {
-                slope: { amount: 2.4, direction: 'front' },
+                slope: { amount: 1.3, direction: 'front' },
                 tiers: [
                     { zone: 'front', height: 0 },
                     { zone: 'back', height: 0.3 }
@@ -185,7 +185,7 @@ export const HOLES = [
             },
             playability: { stimp: 10 }
         },
-        pin: [-8, 5],
+        pin: [-9, 5],
         bunkers: [[176, -21, 12, 36], [206, 21, 9, 12], [262, 25, 7, 12], [350, -20, 11, 13], [372, 8, 22, 8]],
         advice: 'Rive gauche, large, avec un long fer à jouer sur l\'eau. Rive droite, une langue étroite, mais un simple wedge derrière.'
     },
@@ -211,7 +211,7 @@ export const HOLES = [
                 ]
             },
             elevation: {
-                slope: { amount: 2.4, direction: 'front' },
+                slope: { amount: 1.3, direction: 'front' },
                 tiers: [
                     { zone: 'front', height: 0 },
                     { zone: 'middle', height: 0.28 },
@@ -223,7 +223,7 @@ export const HOLES = [
             },
             playability: { stimp: 10 }
         },
-        pin: [3, -7],
+        pin: [3, -4],
         bunkers: [[214, -2, 7, 9], [262, 17, 9, 20], [282, -14, 8, 16], [396, -17, 8, 14], [404, 16, 8, 12]],
         advice: "Une langue de terre, l'eau des deux côtés, un pot au milieu. Le trou le plus dur : le bogey n'y est pas une honte."
     },
@@ -237,7 +237,7 @@ export const HOLES = [
         greenMatrix: {
             shape: { type: 'kidney', params: { w: 32, d: 27, indent: 0.25, rotation: 20 } },
             elevation: {
-                slope: { amount: 2.6, direction: 'right' },
+                slope: { amount: 1.4, direction: 'right' },
                 tiers: [
                     { zone: 'front', height: 0 },
                     { zone: 'back', height: 0.32 }
@@ -263,7 +263,7 @@ export const HOLES = [
         greenMatrix: {
             shape: { type: 'ellipse', params: { w: 28, d: 28 } },
             elevation: {
-                slope: { amount: 2.4, direction: 'back' },
+                slope: { amount: 1.3, direction: 'back' },
                 tiers: [
                     { zone: 'front', height: 0 },
                     { zone: 'back', height: 0.28 }
@@ -285,7 +285,7 @@ export const HOLES = [
         greenMatrix: {
             shape: { type: 'kidney', params: { w: 21, d: 19, indent: 0.4, rotation: 0 } },
             elevation: {
-                slope: { amount: 1.8, direction: 'front' },
+                slope: { amount: 1, direction: 'front' },
                 features: [
                     { type: 'bump', at: { x: 0, z: -2 }, height: 0.2, radius: 2.5 }
                 ]
@@ -306,7 +306,7 @@ export const HOLES = [
         greenMatrix: {
             shape: { type: 'pear', params: { w: 28, d: 30, narrowEnd: 'back' } },
             elevation: {
-                slope: { amount: 2.6, direction: 'front' },
+                slope: { amount: 1.4, direction: 'front' },
                 tiers: [
                     { zone: 'front', height: 0 },
                     { zone: 'middle', height: 0.3 },
@@ -345,7 +345,7 @@ export const HOLES = [
                 ]
             },
             elevation: {
-                slope: { amount: 2.8, direction: 'right' },
+                slope: { amount: 1.5, direction: 'right' },
                 tiers: [
                     { zone: 'front', height: 0 },
                     { zone: 'back', height: 0.35 }
@@ -369,7 +369,7 @@ export const HOLES = [
         greenMatrix: {
             shape: { type: 'ellipse', params: { w: 27, d: 25 } },
             elevation: {
-                slope: { amount: 2.6, direction: 'front' },
+                slope: { amount: 1.4, direction: 'front' },
                 tiers: [
                     { zone: 'front', height: 0 },
                     { zone: 'back', height: 0.3 }
@@ -393,7 +393,7 @@ export const HOLES = [
         greenMatrix: {
             shape: { type: 'pear', params: { w: 36, d: 20, narrowEnd: 'left' } },
             elevation: {
-                slope: { amount: 2.2, direction: 'front' },
+                slope: { amount: 1.2, direction: 'front' },
                 tiers: [
                     { zone: 'front', height: 0 },
                     { zone: 'back', height: 0.28 }
@@ -418,7 +418,7 @@ export const HOLES = [
         greenMatrix: {
             shape: { type: 'kidney', params: { w: 24, d: 30, indent: 0.3, rotation: -30 } },
             elevation: {
-                slope: { amount: 2.8, direction: 'left' },
+                slope: { amount: 1.5, direction: 'left' },
                 tiers: [
                     { zone: 'front', height: 0 },
                     { zone: 'middle', height: 0.25 },
@@ -427,7 +427,7 @@ export const HOLES = [
             },
             playability: { stimp: 10 }
         },
-        pin: [-3, -6],
+        pin: [-3, -4],
         bunkers: [[196, 17, 7, 9], [226, -17, 7, 8], [238, -16, 7, 7], [262, 15, 7, 7], [292, -1, 7, 7], [388, 15, 7, 8], [404, -15, 7, 7]],
         advice: 'Un ruban de roche au milieu des vagues. Rien à gauche, rien à droite : visez, respirez, frappez.'
     },
@@ -450,7 +450,7 @@ export const HOLES = [
                 ]
             },
             elevation: {
-                slope: { amount: 2.6, direction: 'back' },
+                slope: { amount: 1.4, direction: 'back' },
                 tiers: [
                     { zone: 'front', height: 0 },
                     { zone: 'back', height: 0.32 }
@@ -476,7 +476,7 @@ export const HOLES = [
         greenMatrix: {
             shape: { type: 'ellipse', params: { w: 31, d: 30 } },
             elevation: {
-                slope: { amount: 2.4, direction: 'front' },
+                slope: { amount: 1.3, direction: 'front' },
                 tiers: [
                     { zone: 'front', height: 0 },
                     { zone: 'middle', height: 0.28 },
