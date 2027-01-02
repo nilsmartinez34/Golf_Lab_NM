@@ -6,6 +6,7 @@ import { fr, sideLabel, signed } from '../src/practice/widgets.js';
 import { swingView } from '../src/practice/view-swing.js';
 import { chipView } from '../src/practice/view-chip.js';
 import { puttView } from '../src/practice/view-putt.js';
+import { clubStats } from '../src/practice/stats.js';
 import { describe, test, expect } from './runner.js';
 
 const SCREENS = [[1100, 620], [375, 293]];
@@ -62,4 +63,20 @@ describe('Practice', () => {
             });
         }
     }
+});
+
+describe('Dispersion par club', () => {
+    const shot = (club, distance, side, type = 'Swing') => ({ type, club, distance, side });
+    test('moyenne et écart type, du club le plus long au plus court', () => {
+        const [first, second] = clubStats([shot('7i', 150, -4), shot('7i', 160, 4), shot('Dr', 260, 0)]);
+        expect(first.club).toBe('Dr');
+        expect(first.distanceSpread).toBe(null);
+        expect(second.count).toBe(2);
+        expect(second.distance).toBeCloseTo(155, 5);
+        expect(second.distanceSpread).toBeCloseTo(5, 5);
+        expect(second.sideSpread).toBeCloseTo(4, 5);
+    });
+    test('les putts et les anciennes entrées sans nombres sont ignorés', () => {
+        expect(clubStats([{ type: 'Swing', club: '7i', mainVal: '150 m' }, { type: 'Putt', club: 'Put' }]).length).toBe(0);
+    });
 });

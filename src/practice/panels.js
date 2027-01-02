@@ -3,6 +3,9 @@
  */
 import { appState, saveHistory } from './state.js';
 import { $, fr, paintSlider } from './widgets.js';
+import { clubStats } from './stats.js';
+
+const HISTORY_LIMIT = 200;
 
 const windOrigin = (deg) => {
     if (deg >= 315 || deg < 45) return 'dans le dos';
@@ -63,6 +66,9 @@ const HISTORY_FORMAT = {
     Putt: (r) => [`${fr(r.totalDistance)} m`, `${fr(Math.abs(r.finalX), 2)} m d'écart`]
 };
 
+/** Distance et écart latéral d'un coup levé, pour les moyennes par club. */
+const measures = (type, r) => ({ distance: type === 'Chip' ? r.totalDistance : r.carryDistance, side: r.lateralDeviation });
+
 export function addHistoryItem(type, result, clubName) {
     const [mainVal, subVal] = HISTORY_FORMAT[type](result);
     appState.history.unshift({
@@ -70,8 +76,10 @@ export function addHistoryItem(type, result, clubName) {
         club: clubName,
         mainVal,
         subVal,
-        date: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        ...(type !== 'Putt' && measures(type, result)),
+        date: new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
     });
+    appState.history.length = Math.min(appState.history.length, HISTORY_LIMIT);
     saveHistory();
 }
 
@@ -89,4 +97,18 @@ function renderHistory() {
         rows.push(empty);
     }
     $('history-list').replaceChildren(...rows);
+    renderStats();
+}
+
+function renderStats() {
+    const stats = clubStats(appState.history);
+    const spread = (v) => (v === null ? '—' : `± ${fr(v)} m`);
+    $('history-stats').hidden = !stats.length;
+    $('history-stats').tBodies[0].replaceChildren(...stats.map((s) => {
+        const row = document.createElement('tr');
+        const head = Object.assign(document.createElement('th'), { scope: 'row', textContent: s.type === 'Chip' ? `${s.club}, chip` : s.club });
+        row.append(head, ...[String(s.count), `${fr(s.distance)} m`, spread(s.distanceSpread), spread(s.sideSpread)]
+            .map((textContent) => Object.assign(document.createElement('td'), { textContent })));
+        return row;
+    }));
 }
