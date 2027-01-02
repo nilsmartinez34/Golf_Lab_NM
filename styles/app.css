@@ -1217,6 +1217,10 @@ body:not([data-screen="practice"]) #practice {
     gap: .5rem;
 }
 
+.picks-3 {
+    grid-template-columns: repeat(3, 1fr);
+}
+
 .pick {
     position: relative;
     display: grid;
