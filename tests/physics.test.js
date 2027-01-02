@@ -136,3 +136,11 @@ describe('Physics Engine Ultimate Test Suite', () => {
         });
     });
 });
+describe('Température', () => {
+    const params = PhysicsEngine.calculateLaunchParams({ clubSpeedMph: 105, powerFactor: 1, efficiency: 1, clubFaceAngle: 0, pathDeviationDeg: 0 }, GOLF_BAG.Dr);
+    const carry = (temp) => PhysicsEngine.simulateTrajectory(params, { temp }).carryDistance;
+    test('0 °C n\'est pas pris pour 20 °C', () => {
+        expect(carry(0)).toBeLessThan(carry(1));
+        expect(carry(0)).toBeLessThan(carry(20));
+    });
+});

@@ -2,7 +2,8 @@
  * Partie en cours sur un parcours : trou, coups, pénalités, score. Sauvegardée dans le navigateur.
  * Au dernier trou, la carte rejoint celles de cards.js.
  *
- * Supporte les modes de jeu : normal (18 trous), aller (1-9), retour (10-18).
+ * Supporte les modes de jeu : 18 trous, aller (1-9), retour (10-18). Les conditions de jeu
+ * (météo, graine, stimp) sont gardées avec la partie, pour la reprendre à l'identique.
  */
 import { Cards } from './cards.js';
 
@@ -23,6 +24,7 @@ export class Round {
         this.storage = storage;
         this.cards = new Cards(storage);
         this.playRange = { start: 0, end: course.holes.length }; // plage de trous joués
+        this.conditions = null;
         this.reset();
         try {
             const saved = JSON.parse(storage.getItem(course.storage));
@@ -30,6 +32,7 @@ export class Round {
                 this.index = saved.index;
                 this.scores = saved.scores.map((s) => (Number.isInteger(s) && s > 0 ? s : null));
                 this.archived = saved.archived === true;
+                this.conditions = saved.conditions?.type ? saved.conditions : null;
                 const { start, end } = saved.playRange ?? {};
                 if (Number.isInteger(start) && Number.isInteger(end) && start >= 0 && end <= course.holes.length && start < end) {
                     this.playRange = { start, end };
@@ -46,7 +49,7 @@ export class Round {
     /** Range la carte finie, une seule fois. */
     #archive(date) {
         if (this.archived) return;
-        this.archived = this.cards.add(this.course, this.scores, date);
+        this.archived = this.cards.add(this.course, this.scores, date, this.playRange);
         this.save();
     }
 
@@ -63,7 +66,8 @@ export class Round {
                 index: this.index, 
                 scores: this.scores, 
                 archived: this.archived,
-                playRange: this.playRange
+                playRange: this.playRange,
+                conditions: this.conditions
             }));
         } catch {
             // stockage indisponible : la partie continue en mémoire
@@ -78,6 +82,15 @@ export class Round {
             if (this.scores[i] === null) return false;
         }
         return true;
+    }
+
+    /** Nouvelle partie : la plage est fixée avant la remise à zéro. */
+    start(range, conditions = null) {
+        this.playRange = { start: 0, end: this.course.holes.length };
+        this.setPlayRange(range.start, range.end);
+        this.reset();
+        this.conditions = conditions;
+        this.save();
     }
 
     /** Définit la plage de trous à jouer (0-18 pour normal, 0-9 pour aller, 9-18 pour retour) */

@@ -144,3 +144,83 @@ describe('Cartes enregistrées', () => {
         expect(round.playRange.end).toBe(18);
     });
 });
+
+/** Joue tous les trous de la plage dans le par. */
+function playRange(round) {
+    for (let i = round.playRange.start; i < round.playRange.end; i++) {
+        round.goTo(i);
+        round.strokes = round.course.holes[i].par;
+        round.completeHole();
+    }
+}
+
+describe('Parties de 9 trous', () => {
+    const FRONT = { start: 0, end: 9 }, BACK = { start: 9, end: 18 };
+    test('un aller terminé apparaît dans les cartes et y reste', () => {
+        const storage = memory();
+        const round = new Round(PINES, storage);
+        round.start(FRONT);
+        playRange(round);
+        expect(new Cards(storage).all().length).toBe(1);
+        expect(new Cards(storage).all()[0].scores.length).toBe(9);
+        // une partie de 18 trous ensuite ne l'efface pas
+        new Cards(storage).add(PINES, pars(PINES), new Date(1e12));
+        expect(new Cards(storage).all().length).toBe(2);
+    });
+    test('un retour se copie dans un fichier et se relit', () => {
+        const storage = memory();
+        const round = new Round(PINES, storage);
+        round.start(BACK);
+        playRange(round);
+        const to = new Cards(memory());
+        expect(to.fromFile(new Cards(storage).toFile())).toBe(1);
+        expect(to.all()[0].start).toBe(9);
+    });
+    test('chaque format a son record', () => {
+        const storage = memory();
+        const round = new Round(PINES, storage);
+        round.start(FRONT);
+        playRange(round);
+        const cards = new Cards(storage);
+        expect(cards.best('pins')).toBe(null);
+        expect(cards.best('pins', 'back')).toBe(null);
+        expect(cardDiff(cards.best('pins', 'front'))).toBe(0);
+    });
+    test('une carte de 9 trous enregistrée par l\'ancienne version est récupérée', () => {
+        const storage = memory();
+        const scores = PINES.holes.map((h, i) => (i < 9 ? h.par : null));
+        storage.setItem('golf_lab_nm_cards', JSON.stringify([{
+            id: 'pins-vieux', course: 'pins', date: '2026-12-31T10:00:00.000Z', scores,
+            pars: PINES.holes.map((h) => h.par), lengths: PINES.holes.map((h) => h.length)
+        }]));
+        const all = new Cards(storage).all();
+        expect(all.length).toBe(1);
+        expect(all[0].scores.length).toBe(9);
+    });
+    test('une carte illisible n\'est pas effacée par la suivante', () => {
+        const storage = memory();
+        storage.setItem('golf_lab_nm_cards', JSON.stringify([{ id: 'x', course: 'parcours-futur' }]));
+        new Cards(storage).add(PINES, pars(PINES), new Date(1e12));
+        expect(JSON.parse(storage.getItem('golf_lab_nm_cards')).length).toBe(2);
+    });
+    test('après un retour, une partie de 18 trous commence au trou 1', () => {
+        const round = new Round(PINES, memory());
+        round.start(BACK);
+        playRange(round);
+        round.start({ start: 0, end: 18 });
+        expect(round.index).toBe(0);
+        expect(round.finished).toBe(false);
+    });
+    test('la plage et les conditions survivent au rechargement', () => {
+        const storage = memory();
+        const round = new Round(PINES, storage);
+        round.start(FRONT, { type: 'rainy', evolution: false, seed: 42, stimp: 14 });
+        round.strokes = 4;
+        round.completeHole();
+        const again = new Round(PINES, storage);
+        expect(again.playRange.end).toBe(9);
+        expect(again.started).toBe(true);
+        expect(again.conditions.type).toBe('rainy');
+        expect(again.conditions.stimp).toBe(14);
+    });
+});

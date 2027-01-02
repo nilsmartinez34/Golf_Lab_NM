@@ -150,7 +150,7 @@ class PhysicsEngine {
     static createFlight(launchParams, environment = {}) {
         const env = {
             altitude: environment.altitude || 0,
-            temp: environment.temp || 20,
+            temp: environment.temp ?? 20,
             windSpeed: environment.windSpeed || 0, // km/h
             windDirDeg: environment.windDir || 0 // 0 = vent dans le dos, 90 = pousse à droite
         };
