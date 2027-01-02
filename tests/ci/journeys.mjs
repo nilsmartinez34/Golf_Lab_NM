@@ -7,6 +7,13 @@ async function home(page, url) {
     await page.waitForSelector('body.is-3d-ready', READY);
 }
 
+/**
+ * Attend le départ. La fenêtre rend son choix après le clic (évènement « close ») :
+ * regarder seulement le chargement, encore caché à ce moment-là, serait trop tôt.
+ */
+const teedOff = (page) => page.waitForFunction(() => window.golf.phase !== 'attract'
+    && document.body.dataset.screen === 'game' && document.getElementById('loader').hidden, null, READY);
+
 /** Choisit des réglages et commence ; `choices` : { holes, weather, display, stimp }. */
 async function start(page, choices, button = '#home-play') {
     await page.click(button);
@@ -16,7 +23,7 @@ async function start(page, choices, button = '#home-play') {
     }
     await page.selectOption('#setup-form select[name="stimp"]', String(choices.stimp ?? ''));
     await page.click('#setup-form button[value="start"]');
-    await page.waitForSelector('#loader', { state: 'hidden', ...READY });
+    await teedOff(page);
 }
 
 const state = (page) => page.evaluate(() => ({
@@ -71,7 +78,7 @@ const JOURNEYS = {
         await home(page, url);
         check((await page.textContent('#home-play')) === 'Reprendre au trou 2', 'pas de reprise proposée');
         await page.click('#home-play');
-        await page.waitForSelector('#loader', { state: 'hidden', ...READY });
+        await teedOff(page);
         const s = await state(page);
         check(!(await page.isVisible('#dlg-setup')), 'la fenêtre de réglages s\'ouvre à la reprise');
         check(s.hole === 2 && s.range[1] === 9 && s.seed === seed, JSON.stringify(s));
