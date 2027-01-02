@@ -45,11 +45,12 @@ export function launchParams({ type, club, power, error = 0, shape = 0, attack =
     const params = PhysicsEngine.calculateLaunchParams({
         clubSpeedMph: speed * lie.speed,
         // Le moteur donne déjà plus de spin loft en descendant ; s'y ajoute un contact plus franc
-        powerFactor: lie.spin * clean * (1 + 0.3 * Math.max(0, -attack)),
+        powerFactor: lie.spin * clean * (1 + 0.2 * Math.max(0, -attack)),
         // La balle prise loin du centre part un peu moins vite
         efficiency: (type === 'chip' ? 1 : spec.efficiency) * (1 - 0.03 * attack * attack),
-        clubFaceAngle: shape * clean * 6 + error * 5 * lie.spray * overswing,
-        pathDeviationDeg: shape * clean * 13
+        clubFaceAngle: shape * clean * 5.2 + error * 5 * lie.spray * overswing,
+        pathDeviationDeg: shape * clean * 12.7,
+        fullSwing: type !== 'chip'
     }, spec, angle);
     if (!stance) return params;
     // Les mains devant ferment le club, derrière elles l'ouvrent. Le spin suit l'écart entre loft et attaque

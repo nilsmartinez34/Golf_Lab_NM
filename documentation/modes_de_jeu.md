@@ -32,7 +32,7 @@ accueil   survol   visée    balle     message
 
 | Coup | 100 % de la jauge | Réglages |
 | --- | --- | --- |
-| Plein coup | vitesse `standardSpeedMph` du club : 120 mph au driver | attaque et effet, avec la balle rouge |
+| Plein coup | vitesse `standardSpeedMph` du club : 122 mph au driver | attaque et effet, avec la balle rouge |
 | Chip | 34 mph | attaque, effet, et position de la balle entre les pieds |
 | Putt | distance de l'échelle, selon l'éloignement du trou | visée seulement |
 

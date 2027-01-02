@@ -1,5 +1,6 @@
 /**
- * Valeurs relevées sur le moteur d'origine avant le refactoring : la physique ne doit pas bouger.
+ * Valeurs relevées sur le moteur après son calage sur les mesures radar (radar.test.js) :
+ * elles signalent tout changement involontaire de la physique.
  */
 import { PhysicsEngine, GOLF_BAG } from '../src/physics/PhysicsEngine.js';
 import { describe, test, expect } from './runner.js';
@@ -8,23 +9,23 @@ import { describe, test, expect } from './runner.js';
 const DRIVER_MPH = 105;
 // [club, face, chemin, vent km/h, direction, carry, total, hauteur, écart latéral, points]
 const SWINGS = [
-    ['Dr', 0, 0, 0, 0, 223.8, 244.1, 22.9, 0, 589], ['Dr', 5, 0, 15, 90, 235.7, 255.1, 28.4, 50.4, 645],
-    ['3W', 0, 0, 0, 0, 223.1, 239.3, 30.5, 0, 681], ['3W', 5, 0, 15, 90, 229.5, 245.9, 35.1, 56.7, 716],
-    ['4i', 0, 0, 0, 0, 195.8, 209.6, 33.8, 0, 690], ['4i', 5, 0, 15, 90, 199, 213.4, 37.1, 51, 708],
-    ['5i', 0, 0, 0, 0, 182.1, 194.9, 34.6, 0, 684], ['5i', 5, 0, 15, 90, 184.4, 197.9, 37.4, 47.4, 697],
-    ['6i', 0, 0, 0, 0, 169.2, 181.2, 35, 0, 674], ['6i', 5, 0, 15, 90, 171.1, 183.7, 37.3, 43.9, 684],
-    ['7i', 0, 0, 0, 0, 153.6, 164.8, 34.2, 0, 652], ['7i', 5, 0, 15, 90, 154.8, 166.7, 36.2, 39, 659],
-    ['8i', 0, 0, 0, 0, 136, 146.2, 33.4, 0, 626], ['8i', 5, 0, 15, 90, 136.9, 147.6, 35, 33.7, 632],
-    ['9i', 0, 0, 0, 0, 120.8, 129.9, 32.6, 0, 603], ['9i', 5, 0, 15, 90, 121.2, 130.8, 34.1, 29.2, 608],
-    ['PW', 0, 0, 0, 0, 105.3, 113.3, 30.8, 0, 573], ['PW', 5, 0, 15, 90, 105.3, 113.8, 32.1, 24.6, 577],
-    ['SW', 0, 0, 0, 0, 74.3, 79.8, 26.2, 0, 505], ['SW', 5, 0, 15, 90, 73.8, 79.4, 27.2, 16.1, 509],
-    ['LW', 0, 0, 0, 0, 56.9, 61.2, 20.8, 0, 440], ['LW', 5, 0, 15, 90, 56.5, 60.8, 21.5, 11.4, 446]
+    ['Dr', 0, 0, 0, 0, 211.3, 227.5, 23.6, 0, 584], ['Dr', 5, 0, 15, 90, 219.2, 234.7, 28.5, 47, 629],
+    ['3W', 0, 0, 0, 0, 222.5, 235.3, 30.1, 0, 673], ['3W', 5, 0, 15, 90, 227.3, 240.6, 33.5, 55.9, 697],
+    ['4i', 0, 0, 0, 0, 195.3, 206.1, 32.8, 0, 675], ['4i', 5, 0, 15, 90, 198.1, 209.7, 35.4, 50.4, 687],
+    ['5i', 0, 0, 0, 0, 182.5, 192.6, 33.5, 0, 666], ['5i', 5, 0, 15, 90, 185, 195.9, 35.7, 47.2, 675],
+    ['6i', 0, 0, 0, 0, 169.6, 179.1, 33.1, 0, 649], ['6i', 5, 0, 15, 90, 171.9, 182.2, 35, 43.5, 656],
+    ['7i', 0, 0, 0, 0, 153.1, 162.2, 31, 0, 616], ['7i', 5, 0, 15, 90, 155.2, 165, 32.6, 38.3, 622],
+    ['8i', 0, 0, 0, 0, 135.8, 144.3, 28.9, 0, 581], ['8i', 5, 0, 15, 90, 137.6, 146.8, 30.2, 32.8, 586],
+    ['9i', 0, 0, 0, 0, 120.7, 128.7, 26.8, 0, 548], ['9i', 5, 0, 15, 90, 122.2, 130.8, 27.9, 28.1, 553],
+    ['PW', 0, 0, 0, 0, 105.3, 112.7, 24.1, 0, 510], ['PW', 5, 0, 15, 90, 106.6, 114.6, 25.1, 23.5, 516],
+    ['SW', 0, 0, 0, 0, 74.5, 80.5, 18.8, 0, 432], ['SW', 5, 0, 15, 90, 75.3, 81.5, 19.6, 15.1, 438],
+    ['LW', 0, 0, 0, 0, 57, 62.4, 14.5, 0, 371], ['LW', 5, 0, 15, 90, 57.5, 63, 15.1, 10.6, 377]
 ];
 // [club, mph, carry, roule, total]
 const CHIPS = [
-    ['PW', 10, 2.7, 7.2, 9.9], ['PW', 20, 10.9, 26, 36.9], ['PW', 30, 24.5, 49.8, 74.3],
-    ['SW', 10, 2.3, 4.6, 6.9], ['SW', 20, 9.3, 16.5, 25.8], ['SW', 30, 20.4, 31.8, 52.2],
-    ['LW', 10, 2, 3.5, 5.5], ['LW', 20, 7.9, 12.6, 20.5], ['LW', 30, 17.3, 24.6, 41.9]
+    ['PW', 10, 2.7, 7.1, 9.8], ['PW', 20, 10.7, 24.7, 35.4], ['PW', 30, 23.2, 44.6, 67.8],
+    ['SW', 10, 2.3, 4.5, 6.8], ['SW', 20, 9.1, 15.8, 24.9], ['SW', 30, 19.5, 28.9, 48.4],
+    ['LW', 10, 2, 3.4, 5.4], ['LW', 20, 7.8, 12.1, 19.9], ['LW', 30, 16.7, 22.6, 39.3]
 ];
 // [distance, pente X, pente Y, x final, y final, total], visée 1 degré
 const PUTTS = [
@@ -38,7 +39,7 @@ describe('Référence moteur', () => {
     for (const [key, face, path, windSpeed, windDir, carry, total, height, side, points] of SWINGS) {
         test(`swing ${key} face ${face} vent ${windSpeed}`, () => {
             const club = GOLF_BAG[key];
-            const input = { clubSpeedMph: key === 'Dr' ? DRIVER_MPH : club.standardSpeedMph, powerFactor: 1, efficiency: club.efficiency, clubFaceAngle: face, pathDeviationDeg: path };
+            const input = { clubSpeedMph: key === 'Dr' ? DRIVER_MPH : club.standardSpeedMph, powerFactor: 1, efficiency: club.efficiency, clubFaceAngle: face, pathDeviationDeg: path, fullSwing: true };
             const r = PhysicsEngine.simulateTrajectory(PhysicsEngine.calculateLaunchParams(input, club), { altitude: 0, temp: 20, windSpeed, windDir });
             near(r.carryDistance, carry);
             near(r.totalDistance, total);

@@ -8,7 +8,7 @@ import { CLUBS, DEAD_ZONE, attackAngle, launchParams, needleRate, needleToError,
 import { describe, test, expect } from './runner.js';
 
 /** Puissance qui redonne 105 mph au driver, la vitesse des relevés d'origine ; plein coup pour les autres. */
-const recorded = (key) => (key === 'Dr' ? 105 / 120 : 1);
+const recorded = (key) => (key === 'Dr' ? 105 / 122 : 1);
 /** Terrain plat d'une seule nature. */
 function flatField(kind) {
     const field = new HoleField({
@@ -24,11 +24,11 @@ function flatField(kind) {
 }
 
 describe('Balle', () => {
-    test('100 % au driver, c\'est 120 mph', () => {
+    test('100 % au driver, c\'est 122 mph', () => {
         const at = (power) => launchParams({ type: 'full', club: CLUBS[0], power, surface: 'tee' }).clubHeadSpeedMph;
         expect(CLUBS[0].key).toBe('Dr');
-        expect(at(1)).toBe(120);
-        expect(at(0.5)).toBe(60);
+        expect(at(1)).toBe(122);
+        expect(at(0.5)).toBe(61);
     });
     test('un putt sur green plat parcourt la distance demandée', () => {
         for (const distance of [1, 5, 15]) {
@@ -76,7 +76,7 @@ describe('Balle', () => {
             sim.place(0, 0);
             strike(sim, { type: 'full', club, power: recorded(club.key), aim: 0, surface: 'fairway' }, null);
             const r = runShot(sim);
-            const reference = { Dr: 223.8, '7i': 153.6, LW: 56.9 };
+            const reference = { Dr: 211.3, '7i': 153.1, LW: 57 };
             if (reference[club.key]) expect(Math.abs(r.carry - reference[club.key])).toBeLessThan(1.5);
         }
     });
@@ -125,12 +125,12 @@ function play(field, key, options = {}) {
 
 describe('Spin', () => {
     const flat = greenRamp(0);
-    test('sans réglage, les roulements restent ceux d\'avant', () => {
-        // Mesurés avec l'ancien rebond, avant le bilan de rotation
-        const before = { Dr: 13.4, '3W': 9.1, '4i': 6.5, '5i': 5.5, '6i': 4.7, '7i': 3.9, '8i': 3, '9i': 2.2, PW: 1.5, SW: 0.3, LW: -0.1 };
+    test('sans réglage, les roulements ne bougent pas', () => {
+        // Valeurs figées : elles signalent un changement involontaire du rebond
+        const before = { Dr: 11.2, '3W': 7.2, '4i': 4.7, '5i': 3.5, '6i': 2.7, '7i': 2.1, '8i': 1.4, '9i': 0.9, PW: 0.4, SW: -0.2, LW: -0.4 };
         for (const [key, release] of Object.entries(before)) expect(Math.abs(play(flat, key, { power: recorded(key) }).release - release)).toBeLessThan(1);
         const fairway = flatField('fairway');
-        for (const [key, release] of [['Dr', 21.4], ['7i', 7.6], ['PW', 3.8]]) expect(Math.abs(play(fairway, key, { power: recorded(key) }).release - release)).toBeLessThan(1);
+        for (const [key, release] of [['Dr', 16.3], ['7i', 4.5], ['PW', 2]]) expect(Math.abs(play(fairway, key, { power: recorded(key) }).release - release)).toBeLessThan(1);
     });
     test('frappe descendante : plus de spin, départ plus bas', () => {
         const club = CLUBS.find((c) => c.key === 'SW');

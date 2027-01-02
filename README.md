@@ -41,7 +41,7 @@ Au putting, le jeu affiche la distance, le stimp et les deux pentes moyennes jus
 
 À moins de 3 m du trou, « Donner le putt » compte un coup. L'eau et le hors limites coûtent un coup de pénalité. La partie est conservée dans le navigateur, séparément pour chaque parcours.
 
-Au driver, 100 % de puissance correspond à 120 mph de vitesse de club.
+Au driver, 100 % de puissance correspond à 122 mph de vitesse de club.
 
 ### Cartes de score
 

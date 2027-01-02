@@ -158,17 +158,17 @@ Portées du jeu à 100 %, sur sol plat et sans vent. Ce sont des valeurs calcul�
 
 | Club | Au vol | Total |
 | --- | --- | --- |
-| Driver (120 mph) | 269 m | 286 m |
-| Bois 3 | 223 m | 239 m |
-| Fer 4 | 196 m | 210 m |
-| Fer 5 | 182 m | 195 m |
-| Fer 6 | 169 m | 181 m |
-| Fer 7 | 154 m | 165 m |
-| Fer 8 | 136 m | 146 m |
-| Fer 9 | 121 m | 130 m |
+| Driver (122 mph) | 268 m | 280 m |
+| Bois 3 | 223 m | 235 m |
+| Fer 4 | 195 m | 206 m |
+| Fer 5 | 183 m | 193 m |
+| Fer 6 | 170 m | 179 m |
+| Fer 7 | 153 m | 162 m |
+| Fer 8 | 136 m | 144 m |
+| Fer 9 | 121 m | 129 m |
 | Pitching wedge | 105 m | 113 m |
-| Sand wedge | 74 m | 80 m |
-| Lob wedge | 57 m | 61 m |
+| Sand wedge | 75 m | 81 m |
+| Lob wedge | 57 m | 62 m |
 
 - **Une cible se tient** avec environ 30 m de long et 25 m de large pour un fer moyen.
 - **Donnez un choix** : une ligne sûre avec un second coup long, une ligne risquée qui le raccourcit.

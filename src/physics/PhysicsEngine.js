@@ -1,10 +1,7 @@
 /**
- * PHYSICS ENGINE V11 - TRACKMAN GRADE
- * Objectif : Précision CREPS / Outil Pédagogique
- * * Améliorations V11 :
- * 1. Reynolds Number Approximation : Gestion fine du vent de face extrême.
- * 2. Spin Decay Realism : La balle perd du spin de manière réaliste (4%/s).
- * 3. Iron Trajectory Flattening : Correction des "Moon Balls" sur les longs fers.
+ * MOTEUR DE VOL ET DE ROULEMENT
+ * La traînée et la portance sont calées sur les moyennes TrackMan du PGA Tour
+ * (voir documentation/moteur_physique.md et tests/radar.test.js).
  */
 
 // --- CONSTANTS ---
@@ -18,18 +15,18 @@ const CONSTANTS = {
 
 // --- GOLF BAG CONFIGURATION ---
 const GOLF_BAG = {
-    'Dr': { loft: 10.5, mass: 200, length: 45.75, smashFactor: 1.49, attackAngle: 3.0, efficiency: 1.0, standardSpeedMph: 120 },
-    '3W': { loft: 15.0, mass: 210, length: 43.25, smashFactor: 1.47, attackAngle: -1.0, efficiency: 0.99, standardSpeedMph: 100 },
-    '4i': { loft: 21.0, mass: 249, length: 38.50, smashFactor: 1.43, attackAngle: -2.5, efficiency: 0.97, standardSpeedMph: 92 },
-    '5i': { loft: 24.0, mass: 256, length: 38.00, smashFactor: 1.39, attackAngle: -3.0, efficiency: 0.96, standardSpeedMph: 90 },
-    '6i': { loft: 27.0, mass: 263, length: 37.50, smashFactor: 1.36, attackAngle: -3.5, efficiency: 0.95, standardSpeedMph: 88 },
-    '7i': { loft: 30.5, mass: 270, length: 37.00, smashFactor: 1.33, attackAngle: -4.0, efficiency: 0.94, standardSpeedMph: 85 },
-    '8i': { loft: 35.0, mass: 277, length: 36.50, smashFactor: 1.29, attackAngle: -4.5, efficiency: 0.93, standardSpeedMph: 82 },
-    '9i': { loft: 39.5, mass: 284, length: 36.00, smashFactor: 1.25, attackAngle: -5.0, efficiency: 0.92, standardSpeedMph: 80 },
-    'PW': { loft: 44.0, mass: 291, length: 35.75, smashFactor: 1.20, attackAngle: -5.5, efficiency: 0.91, standardSpeedMph: 78 },
-    'SW': { loft: 54.0, mass: 305, length: 35.50, smashFactor: 1.08, attackAngle: -6.0, efficiency: 0.88, standardSpeedMph: 75 },
-    'LW': { loft: 58.0, mass: 310, length: 35.25, smashFactor: 1.00, attackAngle: -6.0, efficiency: 0.85, standardSpeedMph: 72 },
-    'Put': { loft: 3.5, mass: 330, length: 34.00, smashFactor: 1.00, attackAngle: 0.0, efficiency: 1.00, standardSpeedMph: 5 }
+    'Dr': { loft: 10.5, mass: 200, length: 45.75, smashFactor: 1.49, attackAngle: 3.0, efficiency: 1.0, standardSpeedMph: 122, launch: 1.0 },
+    '3W': { loft: 15.0, mass: 210, length: 43.25, smashFactor: 1.47, attackAngle: -1.0, efficiency: 0.99, standardSpeedMph: 108.5, launch: 0.76 },
+    '4i': { loft: 21.0, mass: 249, length: 38.50, smashFactor: 1.43, attackAngle: -2.5, efficiency: 0.97, standardSpeedMph: 102, launch: 0.8 },
+    '5i': { loft: 24.0, mass: 256, length: 38.00, smashFactor: 1.39, attackAngle: -3.0, efficiency: 0.96, standardSpeedMph: 101, launch: 0.8 },
+    '6i': { loft: 27.0, mass: 263, length: 37.50, smashFactor: 1.36, attackAngle: -3.5, efficiency: 0.95, standardSpeedMph: 99, launch: 0.8 },
+    '7i': { loft: 30.5, mass: 270, length: 37.00, smashFactor: 1.33, attackAngle: -4.0, efficiency: 0.94, standardSpeedMph: 95, launch: 0.8 },
+    '8i': { loft: 35.0, mass: 277, length: 36.50, smashFactor: 1.29, attackAngle: -4.5, efficiency: 0.93, standardSpeedMph: 91, launch: 0.8 },
+    '9i': { loft: 39.5, mass: 284, length: 36.00, smashFactor: 1.25, attackAngle: -5.0, efficiency: 0.92, standardSpeedMph: 87.5, launch: 0.8 },
+    'PW': { loft: 44.0, mass: 291, length: 35.75, smashFactor: 1.20, attackAngle: -5.5, efficiency: 0.91, standardSpeedMph: 84, launch: 0.8 },
+    'SW': { loft: 54.0, mass: 305, length: 35.50, smashFactor: 1.08, attackAngle: -6.0, efficiency: 0.88, standardSpeedMph: 77, launch: 0.8 },
+    'LW': { loft: 58.0, mass: 310, length: 35.25, smashFactor: 1.00, attackAngle: -6.0, efficiency: 0.85, standardSpeedMph: 72.5, launch: 0.8 },
+    'Put': { loft: 3.5, mass: 330, length: 34.00, smashFactor: 1.00, attackAngle: 0.0, efficiency: 1.00, standardSpeedMph: 5, launch: 1.0 }
 };
 
 for (const key of Object.keys(GOLF_BAG)) GOLF_BAG[key].name = key;
@@ -63,7 +60,8 @@ class PhysicsEngine {
         let dynamicLoft = club.loft * 0.85 + (attackAngle * 0.5);
         dynamicLoft += input.clubFaceAngle * 0.3;
 
-        const launchAngleDeg = dynamicLoft;
+        // En plein swing, la balle part sous le loft dynamique (club.launch, d'après les mesures radar)
+        const launchAngleDeg = input.fullSwing ? dynamicLoft * (club.launch ?? 1) : dynamicLoft;
         const launchDirectionDeg = (input.clubFaceAngle * 0.85) + (input.pathDeviationDeg * 0.15);
 
         const spinLoft = dynamicLoft - attackAngle;
@@ -103,39 +101,20 @@ class PhysicsEngine {
     }
 
     /**
-     * Cœur aérodynamique V11
-     * Gère la crise de traînée et la saturation de portance.
+     * Traînée et portance selon la vitesse relative (m/s) et le spin.
+     * Ajustées pour qu'aux conditions de lancement des moyennes TrackMan du PGA Tour,
+     * la portée tombe à moins de 5 % de la portée publiée (voir tests/radar.test.js).
      */
     static calculateCoefficients(speed, spinRpm) {
         const omega = spinRpm * 0.10472;
         const spinRatio = (omega * CONSTANTS.BALL_RADIUS) / (speed + 0.1);
 
-        // --- 1. DRAG (Cd) ---
-        // Base : 0.23 (Un peu plus résistant que V10 pour punir le vent)
-        let cd = 0.23 + (0.12 * spinRatio);
+        // La traînée monte avec le spin, et quand la balle ralentit
+        const slow = Math.max(-0.35, Math.min(0.7, (60 - speed) / 60));
+        const cd = 0.22 + 0.1 * spinRatio + 0.21 * slow;
 
-        // Drag Crisis (High Speed Efficiency)
-        // Les balles modernes percent mieux l'air au-dessus de 60m/s
-        if (speed > 60) {
-            cd *= 0.92;
-        }
-
-        // MUR DE VENT (Reynolds Penalties)
-        // Si la vitesse relative est extrême (> 75 m/s, ex: Drive + Vent Face),
-        // La traînée augmente brutalement.
-        if (speed > 75) {
-            cd *= 1.10; // +10% de traînée pour les conditions extrêmes
-        }
-
-        cd = Math.min(Math.max(cd, 0.19), 0.65);
-
-        // --- 2. LIFT (Cl) ---
-        // V11 Tweak: On aplatit la courbe pour les fers.
-        // tanh(3.5) au lieu de 4.0 -> Sature plus lentement -> Moins de "ballon"
-        let cl = 0.09 + (0.28 * Math.tanh(3.5 * spinRatio));
-
-        // Plafond strict pour éviter les envolées des Wedges
-        cl = Math.min(cl, 0.38);
+        // La portance croît vite puis sature : pas d'envolée des wedges
+        const cl = Math.min(0.31, 0.46 * Math.pow(Math.max(0, spinRatio), 0.39));
 
         return { cd, cl };
     }

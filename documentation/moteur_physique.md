@@ -5,7 +5,7 @@ Deux fichiers se partagent le travail :
 - [`src/physics/PhysicsEngine.js`](../src/physics/PhysicsEngine.js) : impact, vol, chip et putt sur terrain plat ou en pente régulière. Utilisé par le practice et par le jeu.
 - [`src/game/ballSim.js`](../src/game/ballSim.js) : reprend le vol du moteur, puis calcule rebonds et roulement sur le relief du parcours.
 
-Les coefficients sont des réglages du projet. Ils n'ont pas été comparés ici à des mesures de radar.
+Le vol est calé sur des mesures radar (voir « Comparaison aux mesures »). Les rebonds, le roulement et l'effet des lies restent des réglages de jeu.
 
 ## Impact
 
@@ -13,19 +13,28 @@ Vitesses en m/s, angles en degrés.
 
 - Vitesse de balle = vitesse de club × smash factor × efficacité du club
 - Loft dynamique = loft × 0,85 + angle d'attaque × 0,5 + face × 0,3
+- Angle de départ = loft dynamique ; en plein swing, multiplié par `launch` (1 au driver, 0,76 au bois 3, 0,8 pour les fers et wedges)
 - Direction de départ = face × 0,85 + chemin × 0,15
 - Spin total (tr/min) = vitesse de club × (loft dynamique − angle d'attaque) × 5,5
 - Inclinaison de l'axe de spin = (face − chemin) × 2,5
 
-Dans `GOLF_BAG`, `standardSpeedMph` est la vitesse de club à 100 % sur le parcours : 120 mph au driver, 100 au bois 3, 85 au fer 7. Le driver porte alors à environ 269 m sur sol plat, contre 223 m pour le bois 3.
+Dans `GOLF_BAG`, `standardSpeedMph` est la vitesse de club à 100 % sur le parcours : 122 mph au driver, 108,5 au bois 3, 95 au fer 7. Le driver porte alors à environ 268 m sur sol plat, contre 223 m pour le bois 3.
 
 Une face fermée par rapport au chemin courbe la balle vers la gauche, une face ouverte vers la droite.
 
 ## Vol
 
-`createFlight` avance par pas de 0,01 s avec trois forces : pesanteur, traînée et portance de Magnus. La densité de l'air dépend de l'altitude et de la température. `simulateTrajectory` déroule ce vol jusqu'au sol pour le practice ; le jeu l'avance pas à pas.
+`createFlight` avance par pas de 0,01 s avec trois forces : pesanteur, traînée et portance de Magnus. La traînée monte avec le spin et quand la balle ralentit ; la portance croît avec le spin puis plafonne (`calculateCoefficients`). La densité de l'air dépend de l'altitude et de la température. `simulateTrajectory` déroule ce vol jusqu'au sol pour le practice ; le jeu l'avance pas à pas.
 
 `windDir` est la direction vers laquelle souffle le vent, par rapport à la ligne de jeu : 0 dans le dos, 180 de face.
+
+## Comparaison aux mesures
+
+Référence : les moyennes TrackMan du PGA Tour, saison 2023, [publiées le 2 mai 2024](https://www.trackman.com/blog/golf/introducing-updated-tour-averages), chiffres recopiés depuis [Carry and Spin](https://carryandspin.com/learn/trackman-pga-tour-averages/). La température et l'altitude de ces mesures ne sont pas indiquées ; la comparaison se fait à 20 °C, au niveau de la mer, sans vent.
+
+En lançant la balle du moteur avec la vitesse, l'angle et le spin publiés, la portée tombe à moins de 5 % de la portée publiée pour les douze clubs, du driver au pitching wedge. `tests/radar.test.js` le vérifie, ainsi que la hauteur à 20 % près. La référence ne couvre ni le sand wedge ni le lob wedge.
+
+Les clubs du jeu n'imitent pas un joueur du circuit : leur vitesse est choisie pour garder les distances autour desquelles les parcours sont dessinés. Le driver part un peu plus vite que la moyenne du circuit, les wedges nettement moins vite.
 
 ## Putting
 
@@ -44,7 +53,7 @@ La résistance de référence vaut 0,131, soit un green de stimp 10. Sur le parc
 - **le trou** : la balle tombe si elle passe assez lentement au-dessus ;
 - **les obstacles** : troncs, feuillages, mât, eau et hors limites.
 
-`shot.js` traduit le point de frappe : tout en bas, 7° d'attaque descendante et 30 % de spin en plus ; sur les côtés, face et chemin s'écartent jusqu'à 6° et 13°. Les 30 %, le labour et la glissade sont des réglages de jeu, pas des mesures : un wedge à fond dépasse 12 500 tr/min, sans doute au-dessus de la réalité.
+`shot.js` traduit le point de frappe : tout en bas, 7° d'attaque descendante et 20 % de spin en plus ; sur les côtés, face et chemin s'écartent jusqu'à 5,2° et 12,7°. Les 20 %, le labour et la glissade sont des réglages de jeu, pas des mesures : un wedge à fond frappé tout en bas monte à environ 11 900 tr/min.
 
 Au chip, la balle se déplace entre les pieds (`stance`), sur la même course que le practice. Pied gauche, le loft gagne jusqu'à 12° ; pied droit, il les perd. Le spin suit l'écart entre loft et angle d'attaque. Ces valeurs (`STANCE`) sont des réglages de jeu.
 
@@ -56,4 +65,4 @@ Pour régler la difficulté : `SURFACES` dans `ballSim.js`, `DEAD_ZONE` et `laun
 
 ## Garde-fou
 
-`tests/reference.test.js` contient les valeurs relevées avant le refactoring. Si vous changez volontairement la physique, ces tests échoueront : mettez alors leurs valeurs à jour. Les relevés du driver y sont faits à 105 mph, sa vitesse d'origine (`DRIVER_MPH`).
+`tests/reference.test.js` fige des valeurs du moteur. Si vous changez volontairement la physique, ces tests échoueront : mettez alors leurs valeurs à jour, et vérifiez que `tests/radar.test.js` passe toujours. Les relevés du driver y sont faits à 105 mph (`DRIVER_MPH`).

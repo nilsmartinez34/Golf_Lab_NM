@@ -14,7 +14,8 @@ export function calculateSwing() {
         powerFactor: 1.0,
         efficiency: club.efficiency,
         pathDeviationDeg: appState.path,
-        clubFaceAngle: appState.face
+        clubFaceAngle: appState.face,
+        fullSwing: true
     };
     const params = PhysicsEngine.calculateLaunchParams(input, club, appState.attack);
     const result = PhysicsEngine.simulateTrajectory(params, appState.weather);
